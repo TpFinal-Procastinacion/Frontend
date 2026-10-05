@@ -1,0 +1,13 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio and local SDK configuration
+.idea/
+local.properties
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
