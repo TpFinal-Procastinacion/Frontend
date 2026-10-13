@@ -1,5 +1,7 @@
 package com.launcher.antiadiccion.domain.settings
 
+import com.launcher.antiadiccion.domain.usage.LimiteDiario
+
 data class PreferenciasUsuario(
     val notificationsEnabled: Boolean = false,
     val remindersEnabled: Boolean = false,
@@ -38,10 +40,14 @@ fun PreferenciasUsuario.actualizada(
 data class AppConLimite(
     val packageName: String,
     val displayName: String,
-    val dailyLimitMinutes: Int,
+    val dailyLimit: LimiteDiario,
+    val sliderPosition: Float,
+    val limitLabel: String,
 ) {
     init {
         require(packageName.isNotBlank())
-        require(dailyLimitMinutes >= 0)
+        require(displayName.isNotBlank())
+        require(sliderPosition.isFinite() && sliderPosition in 0f..1f)
+        require(limitLabel.isNotBlank())
     }
 }

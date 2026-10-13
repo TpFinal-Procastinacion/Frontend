@@ -1,113 +1,87 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Uso y Límites por App
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `002-uso-y-limites` | **Date**: 2026-10-05 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
-
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
+**Input**: Feature specification from `/specs/002-uso-y-limites/spec.md`
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+Entregar la interfaz Android para consultar el uso, presentar avisos amables y configurar límites por app. Se añadirán `UsoScreen` y `LimiteAlcanzadoScreen`, y se extenderán `AjustesScreen` y las tarjetas de avisos de `HomeScreen`. La UI Kotlin/Compose consumirá `UiState` inmutables y callbacks de ViewModels, y se desarrollará/validará con fakes.
+
+El alcance de este plan es **frontend**: no implementa medición de uso, persistencia de límites, notificaciones del sistema, cálculo de umbrales, reinicio diario ni enforcement/bloqueo de otras apps. El backend ejecuta el motor/overlay y envía a la UI el paquete/estado bloqueado; `LimiteAlcanzadoScreen` se presenta como pantalla normal de la app, no dentro de la ventana overlay. El frontend presenta el estado y emite acciones según el contrato acordado.
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
-
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]
-
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
-
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
-
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
-
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
-
-**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
-
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
-
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
-
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Language/Version**: Kotlin 2.2.21 y Java 17; Android nativo.
+**Primary Dependencies**: Android Gradle Plugin 8.13.2, Gradle Wrapper 8.13, Jetpack Compose/Material 3 con BOM 2025.10.00, AndroidX Lifecycle 2.9.4 y LiveData/ViewModel. No se requiere una dependencia nueva para gráficas: representar la serie provista por el estado usando Compose.
+**Storage**: N/A para la UI. Datos y límites llegan por el contrato local del backend; esta feature no añade acceso UI a almacenes ni APIs Android.
+**Testing**: pruebas unitarias de ViewModel/contratos con fakes; pruebas Compose por estado, previews y flujos de interacción. Validación de compilación Android.
+**Target Platform**: Android nativo, minSdk 29, en el módulo `app/`.
+**Project Type**: Aplicación móvil Android, frontend Compose.
+**Performance Goals**: representar el UiState sin cálculos costosos en composición ni bloquear el hilo UI; series y porcentajes llegan listos para presentar.
+**Constraints**: respetar los nombres de pantalla y contratos acordados; usar tokens del tema y strings localizados; UI accesible y no culpabilizante; ningún dato personal sale del dispositivo. Medición, persistencia, alertas del sistema, permisos efectivos y bloqueo pertenecen al backend/feature base según corresponda.
+**Scale/Scope**: pantallas `UsoScreen` y `LimiteAlcanzadoScreen`; extensión de límites/“Ver más apps” en `AjustesScreen`; presentación de avisos de uso en `HomeScreen`; integración con navegación inferior y `PermisosScreen` existente.
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+| Principio | Evaluación |
+|---|---|
+| I. La Especificación Manda | **PASS** — cada superficie corresponde a historias, FR y contratos de `spec.md`; no se añade lógica de producto al alcance UI. |
+| II. Contrato Frontend-Backend Primero | **PASS, gate de integración** — se formalizan UiState, acciones y ViewModels en [contracts/screen-contracts.md](./contracts/screen-contracts.md); ambas partes deben aprobar el tipo de límite de app antes de integrar. |
+| III. Nomenclatura Única | **PASS** — conservar `UsoScreen`, `LimiteAlcanzadoScreen`, `AjustesScreen` y sus nombres de contrato; no introducir sinónimos de pantalla. |
+| IV. Separación de Responsabilidades | **PASS** — Compose presenta estado y emite eventos; no consulta repositorios, sistema operativo ni reglas de negocio. |
+| V. Desarrollo Paralelo con Fakes | **PASS** — cada estado y acción de UI se valida con datos fake; la integración sustituye el origen sin cambiar las pantallas. |
+| VI. Sistema de Diseño Único | **PASS** — consumir tema y `LauncherTokens`; no agregar valores visuales locales. La propuesta visual de `LimiteAlcanzadoScreen` con esos tokens fue aprobada el 2026-10-05. |
+| VII. Dominio Orientado a Objetos | **PASS** — la UI distingue los modos del límite sin valores centinela; no define ni duplica sus reglas de dominio. |
+| VIII. Patrones con Propósito | **PASS** — mantener Compose → UiState/ViewModel → contrato; no agregar capas de dominio o servicios para este alcance frontend. |
+| IX. Permisos Sensibles como Especificación | **PASS** — `UsoScreen` representa `SinPermiso` y ofrece navegación a `PermisosScreen`; no simula concesión ni estado del permiso. |
+| X. Privacidad y Ética | **PASS** — sin red, analítica, anuncios, reproches ni patrones de presión; avisos y pantalla de límite mantienen tono neutral. |
+| XI. Rendimiento del Launcher | **PASS** — composición solo presenta valores ya preparados; la lectura/cálculo de datos queda fuera de UI. |
+| XII. Testing Obligatorio | **PASS** — cada estado tendrá preview o prueba de UI y los contratos tendrán pruebas con fakes. |
+| XIII. Usabilidad y Accesibilidad | **PASS** — strings en recursos, semántica descriptiva, targets adecuados y contenido que respeta tipografía escalable/contraste del tema. |
+| XIV. Especificar Antes de Implementar | **PASS** — esta fase crea documentos; no modifica código funcional. |
+
+**Gate pre-investigación**: PASS. El repositorio ya contiene el módulo Android y los patrones de Compose/UiState.
+**Gate post-diseño**: PASS, sujeto a aprobación conjunta del contrato de límite y de las acciones compartidas de `AjustesScreen`. SC-002, SC-007 y SC-008b miden comportamiento backend/plataforma y no se declaran verificados por las pantallas.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+specs/002-uso-y-limites/
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/
+│   └── screen-contracts.md
+└── tasks.md
 ```
 
 ### Source Code (repository root)
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
-
-tests/
-├── contract/
-├── integration/
-└── unit/
-
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+app/src/main/
+├── java/com/launcher/antiadiccion/
+│   ├── domain/usage/                 # Tipos de presentación de uso/límite acordados
+│   ├── presentation/usage/           # UsoUiState y UsoViewModel
+│   ├── presentation/limit/           # LimiteAlcanzadoUiState y ViewModel
+│   ├── ui/usage/                     # UsoScreen y gráfica/filas
+│   ├── ui/limit/                     # LimiteAlcanzadoScreen y confirmación
+│   ├── ui/settings/                  # Extensión de AjustesScreen existente
+│   ├── ui/home/                      # Presentación de avisos existente
+│   └── ui/navigation/                # Destino Uso y apertura de pantalla de límite
+└── res/values/strings.xml            # Textos localizados
+app/src/test/java/com/launcher/antiadiccion/
+├── presentation/                     # ViewModels con fakes
+└── ui/                               # Pruebas Compose por estado/acción
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: extender el módulo único Android `app/` y sus paquetes existentes por capas. La separación propuesta refleja solo contratos/presentación; no crea repositorios de medición ni lógica de backend.
 
 ## Complexity Tracking
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+No hay excepciones constitucionales que requieran justificación.

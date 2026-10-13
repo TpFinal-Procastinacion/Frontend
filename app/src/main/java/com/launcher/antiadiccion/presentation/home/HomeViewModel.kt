@@ -5,7 +5,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Intent
-import com.launcher.antiadiccion.R
 import com.launcher.antiadiccion.data.apps.AppCatalogRepository
 import com.launcher.antiadiccion.data.apps.DefaultLauncherManager
 import com.launcher.antiadiccion.ui.navigation.AppDestination
@@ -24,6 +23,7 @@ class HomeViewModel(
     val selectedDestination: LiveData<AppDestination> = _selectedDestination
     private var loading = true
     private var hasError = false
+    private var alerts = emptyList<HomeAlert>()
     private val packageChangeRegistration =
         appCatalogRepository.registerPackageChangeListener(::actualizarApps)
 
@@ -78,6 +78,12 @@ class HomeViewModel(
         // Alert actions are supplied by the corresponding usage/focus feature.
     }
 
+    fun actualizarAvisos(avisos: List<HomeAlert>) {
+        require(avisos.map(HomeAlert::id).distinct().size == avisos.size)
+        alerts = avisos
+        publishState()
+    }
+
     private fun publishState() {
         if (loading) {
             _uiState.value = HomeUiState.Loading
@@ -89,17 +95,14 @@ class HomeViewModel(
             return
         }
 
-        if (apps.isEmpty()) {
+        if (apps.isEmpty() && alerts.isEmpty()) {
             _uiState.value = HomeUiState.Empty
             return
         }
 
         _uiState.value = HomeUiState.Data(
             greeting = null,
-            alerts = listOf(
-                HomeAlert("near-limit", R.string.home_preview_near_limit),
-                HomeAlert("focus-suggestion", R.string.home_preview_focus),
-            ),
+            alerts = alerts,
             socialApps = apps.filter { it.isSocial },
             apps = apps,
             isDefaultLauncher = defaultLauncherManager.isDefaultLauncher(),

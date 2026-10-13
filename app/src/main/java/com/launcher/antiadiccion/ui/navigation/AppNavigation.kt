@@ -8,6 +8,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,33 +20,81 @@ import androidx.compose.runtime.livedata.observeAsState
 import com.launcher.antiadiccion.R
 import com.launcher.antiadiccion.presentation.home.HomeUiState
 import com.launcher.antiadiccion.presentation.home.HomeViewModel
+import com.launcher.antiadiccion.presentation.focus.ModoFocusConfigUiState
+import com.launcher.antiadiccion.presentation.focus.ModoFocusViewModel
+import com.launcher.antiadiccion.presentation.limit.LimiteAlcanzadoNavigationAction
+import com.launcher.antiadiccion.presentation.limit.LimiteAlcanzadoUiState
+import com.launcher.antiadiccion.presentation.limit.LimiteAlcanzadoViewModel
 import com.launcher.antiadiccion.presentation.permissions.PermisosUiState
 import com.launcher.antiadiccion.presentation.permissions.PermisosViewModel
 import com.launcher.antiadiccion.presentation.settings.AjustesUiState
 import com.launcher.antiadiccion.presentation.settings.AjustesViewModel
+import com.launcher.antiadiccion.presentation.usage.UsoUiState
+import com.launcher.antiadiccion.presentation.usage.UsoViewModel
+import com.launcher.antiadiccion.presentation.calendar.CalendarioUiState
+import com.launcher.antiadiccion.presentation.calendar.CalendarioViewModel
 import com.launcher.antiadiccion.ui.components.LauncherNavigationBar
+import com.launcher.antiadiccion.ui.calendar.CalendarioScreen
 import com.launcher.antiadiccion.ui.home.HomeScreen
+import com.launcher.antiadiccion.ui.focus.ModoFocusConfigScreen
+import com.launcher.antiadiccion.ui.limit.LimiteAlcanzadoScreen
 import com.launcher.antiadiccion.ui.permissions.PermisosScreen
 import com.launcher.antiadiccion.ui.settings.AjustesScreen
+import com.launcher.antiadiccion.ui.usage.UsoScreen
 
 @Composable
 fun AppNavigation(
     homeViewModel: HomeViewModel,
     permissionsViewModel: PermisosViewModel,
     settingsViewModel: AjustesViewModel,
+    usageViewModel: UsoViewModel,
+    focusViewModel: ModoFocusViewModel,
+    limitViewModel: LimiteAlcanzadoViewModel,
+    calendarViewModel: CalendarioViewModel,
     onRequestDefaultLauncher: () -> Unit,
 ) {
     val state by homeViewModel.uiState.observeAsState(HomeUiState.Loading)
     val permissionsState by permissionsViewModel.uiState.observeAsState(PermisosUiState.Loading)
     val settingsState by settingsViewModel.uiState.observeAsState(AjustesUiState.Loading)
+    val usageState by usageViewModel.uiState.observeAsState(UsoUiState.Loading)
+    val focusState by focusViewModel.uiState.observeAsState(ModoFocusConfigUiState.Loading)
+    val limitState by limitViewModel.uiState.observeAsState(LimiteAlcanzadoUiState.Loading)
+    val calendarState by calendarViewModel.uiState.observeAsState(CalendarioUiState.Loading)
+    val limitAction by limitViewModel.navigationAction.observeAsState()
     val selectedDestination by homeViewModel.selectedDestination.observeAsState(AppDestination.Home)
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(limitAction) {
+        when (val action = limitAction) {
+            LimiteAlcanzadoNavigationAction.Close -> homeViewModel.navegar(AppDestination.Home)
+            is LimiteAlcanzadoNavigationAction.OpenAlternative -> {
+                homeViewModel.abrirApp(action.packageName)
+                homeViewModel.navegar(AppDestination.Home)
+            }
+            null -> Unit
+        }
+        if (limitAction != null) limitViewModel.consumirAccionNavegacion()
+    }
+    LaunchedEffect(selectedDestination) {
+        if (selectedDestination == AppDestination.Uso) {
+            usageViewModel.refrescar()
+        }
+        if (selectedDestination == AppDestination.ModoFocus) {
+            focusViewModel.refrescar()
+        }
+        if (selectedDestination == AppDestination.Calendario) {
+            calendarViewModel.refrescar()
+        }
+    }
 
     DisposableEffect(lifecycleOwner, homeViewModel, permissionsViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 homeViewModel.actualizarApps()
                 permissionsViewModel.refrescarEstados()
+                if (homeViewModel.selectedDestination.value == AppDestination.Calendario) {
+                    calendarViewModel.refrescar()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -54,11 +103,14 @@ fun AppNavigation(
 
     Scaffold(
         bottomBar = {
-            LauncherNavigationBar(
-                selectedDestination = selectedDestination.takeIf(AppDestination::isBottomNavigationItem)
-                    ?: AppDestination.Home,
-                onDestinationSelected = homeViewModel::navegar,
-            )
+            if (selectedDestination != AppDestination.LimiteAlcanzado) {
+                LauncherNavigationBar(
+                    selectedDestination = selectedDestination
+                        .takeIf(AppDestination::isBottomNavigationItem)
+                        ?: AppDestination.Home,
+                    onDestinationSelected = homeViewModel::navegar,
+                )
+            }
         },
     ) { contentPadding ->
         when (selectedDestination) {
@@ -70,9 +122,12 @@ fun AppNavigation(
                 onRequestDefaultLauncher = onRequestDefaultLauncher,
                 modifier = Modifier.padding(contentPadding),
             )
-            AppDestination.Calendario -> DestinationPlaceholder(
-                title = stringResource(AppDestination.Calendario.labelResId),
-                destination = AppDestination.Calendario,
+            AppDestination.Calendario -> CalendarioScreen(
+                state = calendarState,
+                onSelectDay = calendarViewModel::seleccionarDia,
+                onToggleTask = calendarViewModel::alternarHecha,
+                onOpenPermissions = { homeViewModel.navegar(AppDestination.Permisos) },
+                onRetry = calendarViewModel::refrescar,
                 modifier = Modifier.padding(contentPadding),
             )
             AppDestination.Permisos -> PermisosScreen(
@@ -90,6 +145,39 @@ fun AppNavigation(
                 onDismissDeletionResult = settingsViewModel::limpiarResultadoBorrado,
                 onNavigateToPermissions = { homeViewModel.navegar(AppDestination.Permisos) },
                 onRetry = settingsViewModel::cargar,
+                onMoveLimit = settingsViewModel::onMoverDeslizador,
+                onExpandMoreApps = settingsViewModel::onExpandirVerMasApps,
+                onNavigateToFocus = { homeViewModel.navegar(AppDestination.ModoFocus) },
+                modifier = Modifier.padding(contentPadding),
+            )
+            AppDestination.ModoFocus -> ModoFocusConfigScreen(
+                state = focusState,
+                onToggleApp = focusViewModel::alternarSeleccionApp,
+                onSelectDuration = focusViewModel::seleccionarDuracionManual,
+                onAddSchedule = focusViewModel::agregarHorario,
+                onEditSchedule = focusViewModel::editarHorario,
+                onDeleteSchedule = focusViewModel::eliminarHorario,
+                onSelectPriority = focusViewModel::seleccionarPrioridad,
+                onActivateManually = focusViewModel::activarManualmente,
+                onRetry = focusViewModel::refrescar,
+                modifier = Modifier.padding(contentPadding),
+            )
+            AppDestination.Uso -> UsoScreen(
+                state = usageState,
+                onRefresh = usageViewModel::refrescar,
+                onSelectApp = usageViewModel::seleccionarApp,
+                onOpenPermissions = { homeViewModel.navegar(AppDestination.Permisos) },
+                onCloseAppDetails = usageViewModel::cerrarDetalleApp,
+                modifier = Modifier.padding(contentPadding),
+            )
+            AppDestination.LimiteAlcanzado -> LimiteAlcanzadoScreen(
+                state = limitState,
+                onRetry = limitViewModel::reintentar,
+                onRequestEmergency = limitViewModel::solicitarEmergencia,
+                onConfirmEmergency = limitViewModel::confirmarEmergencia,
+                onCancelEmergency = limitViewModel::cancelarEmergencia,
+                onClose = limitViewModel::cerrar,
+                onOpenAlternative = limitViewModel::abrirAlternativa,
                 modifier = Modifier.padding(contentPadding),
             )
             else -> DestinationPlaceholder(

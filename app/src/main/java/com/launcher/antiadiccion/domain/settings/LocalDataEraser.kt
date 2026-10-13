@@ -4,6 +4,7 @@ enum class LocalDataCategory {
     History,
     Limits,
     Schedules,
+    CalendarCompletions,
     Configuration,
 }
 

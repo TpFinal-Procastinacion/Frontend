@@ -23,6 +23,7 @@ import com.launcher.antiadiccion.R
 import com.launcher.antiadiccion.data.apps.AppShortcut
 import com.launcher.antiadiccion.presentation.home.HomeUiState
 import com.launcher.antiadiccion.presentation.home.HomeAlert
+import com.launcher.antiadiccion.presentation.home.HomeAlertType
 import com.launcher.antiadiccion.ui.components.LauncherCard
 import com.launcher.antiadiccion.ui.theme.LauncherTokens
 
@@ -71,6 +72,11 @@ fun HomeScreen(
             alerts = state.alerts,
             socialApps = state.socialApps,
             apps = state.apps,
+            emptyAppsMessage = if (state.apps.isEmpty()) {
+                stringResource(R.string.home_empty_apps)
+            } else {
+                null
+            },
             permissionMessage = null,
             onOpenApp = onOpenApp,
             onInteractWithAlert = onInteractWithAlert,
@@ -143,7 +149,18 @@ private fun HomeContent(
             }
             items(alerts, key = HomeAlert::id) { alert ->
                 LauncherCard(onClick = { onInteractWithAlert(alert.id) }) {
-                    Text(stringResource(alert.messageResId))
+                    Text(
+                        when (alert.type) {
+                            HomeAlertType.NearLimit -> stringResource(
+                                R.string.home_alert_near_limit,
+                                alert.displayName,
+                            )
+                            HomeAlertType.LimitReached -> stringResource(
+                                R.string.home_alert_limit_reached,
+                                alert.displayName,
+                            )
+                        },
+                    )
                 }
             }
         }

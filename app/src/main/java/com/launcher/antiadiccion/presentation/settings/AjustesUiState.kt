@@ -21,6 +21,11 @@ sealed interface AjustesUiState {
         val appsEjemplo: List<AppConLimite> = emptyList(),
         val verMasAppsExpandido: Boolean = false,
         val appsRestantes: List<AppConLimite> = emptyList(),
+        val limitLoading: Boolean = false,
+        val limitLoadError: Boolean = false,
+        val limitSavingPackage: String? = null,
+        val limitSaveError: Boolean = false,
+        val limitSaveGeneration: Long = 0,
     ) : AjustesUiState
 
     data object Error : AjustesUiState

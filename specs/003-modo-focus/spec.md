@@ -14,7 +14,7 @@
 
 Tercera de 5 especificaciones derivadas de "Launcher de Control de Uso para Adolescentes". Depende de `001-base-launcher` (base de HomeScreen/tema) y de `002-uso-y-limites`, ya que el Modo Focus **reutiliza el mismo mecanismo de bloqueo de apps** definido allí (una app bloqueada lo está por límite, por Focus, o por ambos) y su resolución de prioridad se define en términos del `LimiteApp` de `002`.
 
-**Incluye**: configuración del Modo Focus (selección de apps, duración manual, horarios programados), activación manual y programada, bloqueo mientras está activo, prioridad frente a límites por app, pantalla de selección de duración y apps (sin frame de Figma aún).
+**Incluye**: configuración del Modo Focus (selección de apps, duración manual, horarios programados), activación manual y programada, bloqueo mientras está activo, prioridad frente a límites por app y `ModoFocusConfigScreen` para seleccionar apps/duración y gestionar horarios. El frame de Figma `ModoFocusConfigScreen` fue aprobado el 2026-10-06.
 
 **No incluye**: el mecanismo de medición de uso ni el deslizador de límites (→ `002-uso-y-limites`, ya implementados y reutilizados aquí), `CalendarioScreen` (→ `004`, explícitamente sin relación con Modo Focus), `AmigosScreen` (→ `005`).
 
@@ -82,7 +82,9 @@ Como adolescente, quiero elegir qué apps bloquea el Modo Focus, activarlo manua
 
 ## Screen Contracts *(descriptive only — no implementation)*
 
-### Selección de duración y apps del Modo Focus *(sin frame de Figma aún)*
+### `ModoFocusConfigScreen`
+
+Frame de Figma aprobado el 2026-10-06. La pantalla se abre desde `AjustesScreen`.
 
 - **ModoFocusConfigUiState** (inmutable), con sus variantes:
   - *Cargando*: configuración actual del Modo Focus aún no disponible.

@@ -29,5 +29,18 @@ sealed interface HomeUiState {
 
 data class HomeAlert(
     val id: String,
-    val messageResId: Int,
-)
+    val packageName: String,
+    val displayName: String,
+    val type: HomeAlertType,
+) {
+    init {
+        require(id.isNotBlank())
+        require(packageName.isNotBlank())
+        require(displayName.isNotBlank())
+    }
+}
+
+enum class HomeAlertType {
+    NearLimit,
+    LimitReached,
+}

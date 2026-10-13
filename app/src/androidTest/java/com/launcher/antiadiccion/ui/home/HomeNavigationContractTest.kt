@@ -21,9 +21,12 @@ import com.launcher.antiadiccion.domain.settings.PreferenciasUsuario
 import com.launcher.antiadiccion.domain.settings.Preferencia
 import com.launcher.antiadiccion.domain.settings.PreferenciaValor
 import com.launcher.antiadiccion.domain.settings.actualizada
+import com.launcher.antiadiccion.presentation.focus.ModoFocusViewModel
 import com.launcher.antiadiccion.presentation.home.HomeViewModel
+import com.launcher.antiadiccion.presentation.limit.LimiteAlcanzadoViewModel
 import com.launcher.antiadiccion.presentation.permissions.PermisosViewModel
 import com.launcher.antiadiccion.presentation.settings.AjustesViewModel
+import com.launcher.antiadiccion.presentation.usage.UsoViewModel
 import com.launcher.antiadiccion.ui.navigation.AppNavigation
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -38,6 +41,8 @@ class HomeNavigationContractTest {
         lateinit var home: HomeViewModel
         lateinit var permissions: PermisosViewModel
         lateinit var settings: AjustesViewModel
+        lateinit var usage: UsoViewModel
+        lateinit var limit: LimiteAlcanzadoViewModel
         composeRule.runOnUiThread {
             home = HomeViewModel(
                 object : AppCatalogRepository {
@@ -69,25 +74,50 @@ class HomeNavigationContractTest {
                         EmptyLocalDataEraser(LocalDataCategory.History),
                         EmptyLocalDataEraser(LocalDataCategory.Limits),
                         EmptyLocalDataEraser(LocalDataCategory.Schedules),
+                        EmptyLocalDataEraser(LocalDataCategory.CalendarCompletions),
                         PreferencesLocalDataEraser(preferences),
                     ),
                 ),
             )
+            usage = UsoViewModel(usoRepository = null)
+            limit = LimiteAlcanzadoViewModel(repository = null)
             composeRule.activity.viewModelStore.put("home", home)
             composeRule.activity.viewModelStore.put("permissions", permissions)
             composeRule.activity.viewModelStore.put("settings", settings)
+            composeRule.activity.viewModelStore.put("usage", usage)
+            composeRule.activity.viewModelStore.put("limit", limit)
         }
         composeRule.setContent {
-            AppNavigation(home, permissions, settings, onRequestDefaultLauncher = {})
+            AppNavigation(
+                home,
+                permissions,
+                settings,
+                usage,
+                ModoFocusViewModel(repository = null),
+                limit,
+                com.launcher.antiadiccion.presentation.calendar.CalendarioViewModel(
+                    object : com.launcher.antiadiccion.data.calendar.CalendarioRepository {
+                        override suspend fun cargarSemana(referenceDate: java.time.LocalDate) =
+                            com.launcher.antiadiccion.data.calendar.ResultadoCargaCalendario.Error
+
+                        override suspend fun alternarHecha(
+                            identidad: com.launcher.antiadiccion.domain.calendar.IdentidadTareaCalendario,
+                        ) = com.launcher.antiadiccion.data.calendar.ResultadoToggleCalendario.Error
+
+                        override suspend fun contarCompletadas() = 0
+                    },
+                ),
+                onRequestDefaultLauncher = {},
+            )
         }
 
         composeRule.onNodeWithText("No hay aplicaciones disponibles").assertIsDisplayed()
         composeRule.onNodeWithText("Calendario").performClick()
-        composeRule.onNodeWithText("Esta sección todavía no está disponible.").assertIsDisplayed()
+        composeRule.onNodeWithText("No se pudo cargar el calendario").assertIsDisplayed()
         composeRule.onNodeWithText("Inicio").performClick()
         composeRule.onNodeWithText("No hay aplicaciones disponibles").assertIsDisplayed()
         composeRule.onNodeWithText("Uso").performClick()
-        composeRule.onNodeWithText("Esta sección todavía no está disponible.").assertIsDisplayed()
+        composeRule.onNodeWithText("No se pudo cargar el uso").assertIsDisplayed()
         composeRule.onNodeWithText("Amigos").performClick()
         composeRule.onNodeWithText("Esta sección todavía no está disponible.").assertIsDisplayed()
         composeRule.onNodeWithText("Ajustes").performClick()

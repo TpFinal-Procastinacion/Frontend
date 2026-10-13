@@ -54,6 +54,10 @@ object LauncherTokens {
         val dialog: Dp = 8.dp
     }
 
+    object Visualization {
+        val usageChartHeight: Dp = 128.dp
+    }
+
     object Opacity {
         const val inactiveNavigation = 0.72f
     }

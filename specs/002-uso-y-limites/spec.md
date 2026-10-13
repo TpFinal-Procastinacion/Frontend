@@ -72,6 +72,15 @@ Como adolescente, quiero fijar un límite diario de minutos para cada app (o blo
 
 - Q: ¿Cómo se declara una "emergencia" para obtener minutos adicionales, y con qué tope diario? → A: Botón con confirmación simple ("¿Seguro?"); tope fijo de 10 minutos adicionales, máximo 1 vez por app por día.
 
+### Session 2026-10-05
+
+- Q: ¿Cómo se divide el control del deslizador entre frontend y backend? → A: El frontend emite una posición normalizada de 0.0 a 1.0 (equivalente a 0–100%); 0 representa bloqueada y 1 sin límite. El backend mapea posiciones intermedias a minutos y devuelve el modo/etiqueta para presentar. El contrato fue aprobado por frontend y backend.
+- Q: ¿Dónde se editan los límites y cómo se cumple el acceso desde Home en tres toques? → A: UsoScreen es solo de consulta; los límites se editan en Ajustes, en la barra junto a cada app. Desde Home se toca Ajustes, “Ver más apps” si hace falta y se mueve la barra, en tres interacciones como máximo.
+- Q: ¿Qué diseño usar para LimiteAlcanzadoScreen, que no tiene frame propio? → A: Se aprueba una tarjeta con ícono/nombre de app, tiempo de hoy, progreso y mensaje amable; alternativas en filas; botón de emergencia solo disponible cuando corresponda; confirmación que informa los 10 minutos extra y una vez al día; éxito/error según estado recibido. Usa los tokens existentes.
+- Q: ¿Cómo se confirma un cambio del deslizador? → A: Al soltarlo; no requiere botón Guardar adicional.
+- Q: ¿Cómo se presenta LimiteAlcanzadoScreen cuando el motor detecta un bloqueo? → A: El backend envía el paquete/estado bloqueado y la UI abre la pantalla normal de la app; el contenido Compose no se aloja en la ventana overlay.
+- Q: ¿Qué datos necesita la barra de progreso de LimiteAlcanzadoScreen? → A: Backend envía el porcentaje consumido (puede superar 100%); UI limita solo el dibujo y no calcula el porcentaje.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements

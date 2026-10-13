@@ -35,7 +35,7 @@ object CapabilityCatalog {
             R.string.permission_calendar_read_purpose,
             R.string.feature_calendar,
             CapabilityKind.RuntimePermission,
-            isAvailableInVersion = false,
+            isAvailableInVersion = true,
         ),
         CapabilityDefinition(
             CapabilityId.WriteCalendar,
