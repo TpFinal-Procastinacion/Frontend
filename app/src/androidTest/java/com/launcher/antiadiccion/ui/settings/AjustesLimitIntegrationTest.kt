@@ -79,6 +79,7 @@ class AjustesLimitIntegrationTest {
                         EmptyLocalDataEraser(LocalDataCategory.Limits),
                         EmptyLocalDataEraser(LocalDataCategory.Schedules),
                         EmptyLocalDataEraser(LocalDataCategory.CalendarCompletions),
+                        EmptyLocalDataEraser(LocalDataCategory.CloudRanking),
                         PreferencesLocalDataEraser(preferences),
                     ),
                 ),

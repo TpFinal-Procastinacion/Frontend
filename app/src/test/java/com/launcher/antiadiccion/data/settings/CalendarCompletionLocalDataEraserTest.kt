@@ -36,6 +36,7 @@ class CalendarCompletionLocalDataEraserTest {
                     EmptyLocalDataEraser(LocalDataCategory.Limits),
                     EmptyLocalDataEraser(LocalDataCategory.Schedules),
                     eraser,
+                    EmptyLocalDataEraser(LocalDataCategory.CloudRanking),
                     PreferencesLocalDataEraser(preferences),
                 ),
             ),

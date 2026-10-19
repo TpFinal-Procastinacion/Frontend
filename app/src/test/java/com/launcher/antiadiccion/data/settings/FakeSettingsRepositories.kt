@@ -14,6 +14,10 @@ class FakePreferencesRepository(
     initial: PreferenciasUsuario = PreferenciasUsuario(),
 ) : PreferencesRepository {
     private val current = MutableStateFlow(initial)
+    var clearCount: Int = 0
+        private set
+    val currentValue: PreferenciasUsuario
+        get() = current.value
     override val preferences: Flow<PreferenciasUsuario> = current
 
     override suspend fun update(preference: Preferencia, value: PreferenciaValor) {
@@ -21,6 +25,7 @@ class FakePreferencesRepository(
     }
 
     override suspend fun clear() {
+        clearCount++
         current.value = PreferenciasUsuario()
     }
 }

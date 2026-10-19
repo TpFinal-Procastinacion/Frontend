@@ -33,8 +33,11 @@ import com.launcher.antiadiccion.domain.settings.PreferenciaValor
 import com.launcher.antiadiccion.domain.settings.ThemeMode
 import com.launcher.antiadiccion.domain.settings.AppConLimite
 import com.launcher.antiadiccion.ui.components.LauncherCard
+import com.launcher.antiadiccion.ui.components.LauncherPanel
+import com.launcher.antiadiccion.ui.components.LauncherScreenHeader
 import com.launcher.antiadiccion.presentation.settings.AjustesUiState
 import com.launcher.antiadiccion.presentation.settings.EstadoBorradoLocal
+import com.launcher.antiadiccion.domain.settings.LocalDataCategory
 import com.launcher.antiadiccion.ui.theme.LauncherTokens
 
 @Composable
@@ -47,6 +50,7 @@ fun AjustesScreen(
     onDismissDeletionResult: () -> Unit,
     onNavigateToPermissions: () -> Unit,
     onRetry: () -> Unit,
+    onRetryCloudDeletion: () -> Unit = {},
     onMoveLimit: (String, Float) -> Unit = { _, _ -> },
     onExpandMoreApps: () -> Unit = {},
     onNavigateToFocus: () -> Unit = {},
@@ -77,6 +81,7 @@ fun AjustesScreen(
             onDismissDeletionResult = onDismissDeletionResult,
             onNavigateToPermissions = onNavigateToPermissions,
             onRetry = onRetry,
+            onRetryCloudDeletion = onRetryCloudDeletion,
             onMoveLimit = onMoveLimit,
             onExpandMoreApps = onExpandMoreApps,
             onNavigateToFocus = onNavigateToFocus,
@@ -95,6 +100,7 @@ private fun SettingsContent(
     onDismissDeletionResult: () -> Unit,
     onNavigateToPermissions: () -> Unit,
     onRetry: () -> Unit,
+    onRetryCloudDeletion: () -> Unit,
     onMoveLimit: (String, Float) -> Unit,
     onExpandMoreApps: () -> Unit,
     onNavigateToFocus: () -> Unit,
@@ -110,41 +116,41 @@ private fun SettingsContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(LauncherTokens.Spacing.standard),
+            .padding(horizontal = LauncherTokens.Spacing.standard)
+            .padding(bottom = LauncherTokens.Spacing.standard),
         verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.medium),
     ) {
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineSmall,
+        LauncherScreenHeader(
+            title = stringResource(R.string.settings_title),
+            eyebrow = stringResource(R.string.settings_eyebrow),
         )
-        PreferenceSwitch(
-            label = stringResource(R.string.settings_notifications),
-            checked = state.preferences.notificationsEnabled,
-            onCheckedChange = {
-                onChangePreference(Preferencia.Notifications, PreferenciaValor.Enabled(it))
-            },
-        )
-        PreferenceSwitch(
-            label = stringResource(R.string.settings_reminders),
-            checked = state.preferences.remindersEnabled,
-            onCheckedChange = {
-                onChangePreference(Preferencia.Reminders, PreferenciaValor.Enabled(it))
-            },
-        )
-        PreferenceSwitch(
-            label = stringResource(R.string.settings_dark_theme),
-            checked = state.preferences.themeMode == ThemeMode.Dark,
-            onCheckedChange = {
-                onChangePreference(
-                    Preferencia.Theme,
-                    PreferenciaValor.Theme(if (it) ThemeMode.Dark else ThemeMode.Light),
-                )
-            },
-        )
-        Text(
-            text = stringResource(R.string.settings_limits_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
+        LauncherPanel(title = stringResource(R.string.settings_general_title)) {
+            PreferenceSwitch(
+                label = stringResource(R.string.settings_notifications),
+                checked = state.preferences.notificationsEnabled,
+                onCheckedChange = {
+                    onChangePreference(Preferencia.Notifications, PreferenciaValor.Enabled(it))
+                },
+            )
+            PreferenceSwitch(
+                label = stringResource(R.string.settings_reminders),
+                checked = state.preferences.remindersEnabled,
+                onCheckedChange = {
+                    onChangePreference(Preferencia.Reminders, PreferenciaValor.Enabled(it))
+                },
+            )
+            PreferenceSwitch(
+                label = stringResource(R.string.settings_dark_theme),
+                checked = state.preferences.themeMode == ThemeMode.Dark,
+                onCheckedChange = {
+                    onChangePreference(
+                        Preferencia.Theme,
+                        PreferenciaValor.Theme(if (it) ThemeMode.Dark else ThemeMode.Light),
+                    )
+                },
+            )
+        }
+        LauncherPanel(title = stringResource(R.string.settings_limits_title)) {
         when {
             state.limitLoading -> Row(
                 horizontalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small),
@@ -197,6 +203,8 @@ private fun SettingsContent(
         if (state.limitSaveError) {
             Text(stringResource(R.string.settings_limit_save_error))
         }
+        }
+        LauncherPanel {
         TextButton(onClick = onNavigateToFocus) {
             Text(stringResource(R.string.settings_configure_focus))
         }
@@ -212,6 +220,7 @@ private fun SettingsContent(
         ) {
             Text(stringResource(R.string.settings_delete_data))
         }
+        }
 
         when (state.deletionState) {
             EstadoBorradoLocal.Inactive,
@@ -220,16 +229,41 @@ private fun SettingsContent(
             EstadoBorradoLocal.Completed -> TextButton(onClick = onDismissDeletionResult) {
                 Text(stringResource(R.string.settings_delete_success))
             }
-            is EstadoBorradoLocal.Error -> Column(
-                verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small),
-            ) {
-                Text(stringResource(R.string.settings_delete_error))
-                TextButton(onClick = {
-                    onDismissDeletionResult()
-                    onRequestDeletion()
-                    showDeleteDialog = true
-                }) {
-                    Text(stringResource(R.string.retry))
+            is EstadoBorradoLocal.Error -> {
+                val cloudOnly = state.deletionState.failures.all {
+                    it.category == LocalDataCategory.CloudRanking
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small),
+                ) {
+                    Text(
+                        stringResource(
+                            if (cloudOnly) {
+                                R.string.settings_delete_cloud_pending
+                            } else {
+                                R.string.settings_delete_error
+                            },
+                        ),
+                    )
+                    TextButton(onClick = {
+                        if (cloudOnly) {
+                            onRetryCloudDeletion()
+                        } else {
+                            onDismissDeletionResult()
+                            onRequestDeletion()
+                            showDeleteDialog = true
+                        }
+                    }) {
+                        Text(
+                            stringResource(
+                                if (cloudOnly) {
+                                    R.string.settings_delete_cloud_retry
+                                } else {
+                                    R.string.retry
+                                },
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -340,19 +374,19 @@ private fun PreferenceSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = LauncherTokens.Spacing.small),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.semantics { contentDescription = label },
-        )
+    LauncherCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, modifier = Modifier.weight(1f))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.semantics { contentDescription = label },
+            )
+        }
     }
 }
 

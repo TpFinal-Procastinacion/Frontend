@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAnonymously() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function groupPath(code) {
+      return /databases/$(database)/documents/grupos/$(code);
+    }
+
+    function memberPath(code, uid) {
+      return /databases/$(database)/documents/grupos/$(code)/miembros/$(uid);
+    }
+
+    function isMember(code) {
+      return signedInAnonymously()
+        && exists(memberPath(code, request.auth.uid));
+    }
+
+    function validCode(code) {
+      return code.matches('^[A-HJ-KM-NP-Z2-9]{10}$');
+    }
+
+    function validMember(data) {
+      return data.keys().hasOnly([
+          'alias',
+          'tiempoUsoMs',
+          'tareasCompletadas',
+          'rachaDias',
+          'fecha',
+          'actualizadoEn',
+          'expiraEn'
+        ])
+        && data.keys().hasAll([
+          'alias',
+          'tiempoUsoMs',
+          'tareasCompletadas',
+          'rachaDias',
+          'fecha',
+          'actualizadoEn',
+          'expiraEn'
+        ])
+        && data.alias is string
+        && data.alias.size() >= 2
+        && data.alias.size() <= 20
+        && (data.tiempoUsoMs == null || (data.tiempoUsoMs is int && data.tiempoUsoMs >= 0))
+        && (data.tareasCompletadas == null || (data.tareasCompletadas is int && data.tareasCompletadas >= 0))
+        && (data.rachaDias == null || (data.rachaDias is int && data.rachaDias >= 0))
+        && data.fecha is string
+        && data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.actualizadoEn == request.time
+        && data.expiraEn is timestamp
+        && data.expiraEn > request.time;
+    }
+
+    match /grupos/{code} {
+      allow get: if signedInAnonymously();
+      allow list: if false;
+
+      allow create: if signedInAnonymously()
+        && validCode(code)
+        && request.resource.data.keys().hasOnly(['creadoEn', 'cantidadMiembros'])
+        && request.resource.data.keys().hasAll(['creadoEn', 'cantidadMiembros'])
+        && request.resource.data.creadoEn == request.time
+        && request.resource.data.cantidadMiembros == 1
+        && existsAfter(memberPath(code, request.auth.uid));
+
+      allow update: if signedInAnonymously()
+        && request.resource.data.keys().hasOnly(['creadoEn', 'cantidadMiembros'])
+        && request.resource.data.keys().hasAll(['creadoEn', 'cantidadMiembros'])
+        && request.resource.data.creadoEn == resource.data.creadoEn
+        && request.resource.data.cantidadMiembros is int
+        && request.resource.data.cantidadMiembros >= 1
+        && request.resource.data.cantidadMiembros <= 20
+        && (
+          (
+            request.resource.data.cantidadMiembros == resource.data.cantidadMiembros + 1
+            && existsAfter(memberPath(code, request.auth.uid))
+            && !exists(memberPath(code, request.auth.uid))
+          )
+          ||
+          (
+            request.resource.data.cantidadMiembros == resource.data.cantidadMiembros - 1
+            && !existsAfter(memberPath(code, request.auth.uid))
+            && exists(memberPath(code, request.auth.uid))
+          )
+        );
+      allow delete: if signedInAnonymously()
+        && resource.data.cantidadMiembros == 1
+        && exists(memberPath(code, request.auth.uid))
+        && !existsAfter(memberPath(code, request.auth.uid));
+
+      match /miembros/{uid} {
+        allow get: if signedInAnonymously()
+          && (uid == request.auth.uid || isMember(code));
+        allow list: if isMember(code);
+
+        allow create: if signedInAnonymously()
+          && uid == request.auth.uid
+          && validMember(request.resource.data)
+          && existsAfter(groupPath(code))
+          && (
+            (!exists(groupPath(code))
+              && getAfter(groupPath(code)).data.cantidadMiembros == 1)
+            ||
+            (exists(groupPath(code))
+              && getAfter(groupPath(code)).data.cantidadMiembros
+                == get(groupPath(code)).data.cantidadMiembros + 1
+              && getAfter(groupPath(code)).data.cantidadMiembros <= 20)
+          );
+
+        allow update: if signedInAnonymously()
+          && uid == request.auth.uid
+          && validMember(request.resource.data)
+          && exists(groupPath(code))
+          && getAfter(groupPath(code)).data.cantidadMiembros
+            == get(groupPath(code)).data.cantidadMiembros;
+
+        allow delete: if signedInAnonymously()
+          && uid == request.auth.uid
+          && exists(groupPath(code))
+          && (
+            (
+              get(groupPath(code)).data.cantidadMiembros == 1
+              && !existsAfter(groupPath(code))
+            )
+            ||
+            (
+              get(groupPath(code)).data.cantidadMiembros > 1
+              && getAfter(groupPath(code)).data.cantidadMiembros
+                == get(groupPath(code)).data.cantidadMiembros - 1
+            )
+          );
+      }
+    }
+  }
+}

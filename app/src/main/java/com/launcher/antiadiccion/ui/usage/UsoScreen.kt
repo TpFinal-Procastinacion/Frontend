@@ -1,6 +1,11 @@
 package com.launcher.antiadiccion.ui.usage
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import com.launcher.antiadiccion.ui.components.LauncherPanel
+import com.launcher.antiadiccion.ui.components.LauncherScreenHeader
 import com.launcher.antiadiccion.R
 import com.launcher.antiadiccion.domain.usage.LimiteDiario
 import com.launcher.antiadiccion.domain.usage.UsoApp
@@ -81,50 +89,60 @@ private fun UsageContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(LauncherTokens.Spacing.standard),
+            .padding(horizontal = LauncherTokens.Spacing.standard)
+            .padding(bottom = LauncherTokens.Spacing.standard),
         verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.medium),
     ) {
-        Text(
-            text = stringResource(R.string.usage_title),
-            style = MaterialTheme.typography.headlineSmall,
+        LauncherScreenHeader(
+            title = stringResource(R.string.usage_title),
+            eyebrow = stringResource(R.string.usage_eyebrow),
         )
-        LauncherCard {
-            Column(verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small)) {
-                Text(
-                    text = stringResource(R.string.usage_today_total),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = formatUsageDuration(state.resumen.minutosTotalesHoy),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(text = formatDifference(state.resumen.variacionRespectoAyer))
+        LauncherPanel {
+            LauncherCard {
+                Column(verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.xSmall)) {
+                    Text(
+                        text = stringResource(R.string.usage_today_total),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatUsageDuration(state.resumen.minutosTotalesHoy),
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = formatDifference(state.resumen.variacionRespectoAyer),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LauncherTokens.colors.mint,
+                    )
+                }
             }
         }
-        LauncherCard {
-            Column(verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small)) {
-                Text(
-                    text = stringResource(R.string.usage_weekly_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                UsoChart(
-                    days = state.resumen.ultimosSieteDias,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        LauncherPanel {
+            LauncherCard {
+                Column(verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.small)) {
+                    Text(
+                        text = stringResource(R.string.usage_weekly_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    UsoChart(
+                        days = state.resumen.ultimosSieteDias,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
-        Text(
-            text = stringResource(R.string.usage_apps_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (state.resumen.apps.isEmpty()) {
-            Text(text = stringResource(R.string.usage_no_limited_apps))
-        } else {
-            for (appUsage in state.resumen.apps) {
-                UsageAppCard(
-                    usage = appUsage,
-                    onClick = { onSelectApp(appUsage.app.packageName) },
-                )
+        LauncherPanel(title = stringResource(R.string.usage_apps_title)) {
+            if (state.resumen.apps.isEmpty()) {
+                Text(text = stringResource(R.string.usage_no_limited_apps))
+            } else {
+                for (appUsage in state.resumen.apps) {
+                    UsageAppCard(
+                        usage = appUsage,
+                        onClick = { onSelectApp(appUsage.app.packageName) },
+                    )
+                }
             }
         }
         TextButton(onClick = onRefresh) {
@@ -166,8 +184,12 @@ private fun UsageAppCard(
                 Text(
                     text = usage.app.displayName.take(1),
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .padding(LauncherTokens.Spacing.xSmall)
+                        .size(39.dp)
+                        .background(LauncherTokens.colors.softBlue, RoundedCornerShape(13.dp))
+                        .wrapContentSize(Alignment.Center)
                         .semantics { contentDescription = usage.app.displayName },
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -182,6 +204,8 @@ private fun UsageAppCard(
             if (usage.limite is LimiteDiario.Limitada) {
                 LinearProgressIndicator(
                     progress = { (usage.porcentajeConsumido / 100f).coerceIn(0f, 1f) },
+                    color = LauncherTokens.colors.mint,
+                    trackColor = LauncherTokens.colors.barTrack,
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics {

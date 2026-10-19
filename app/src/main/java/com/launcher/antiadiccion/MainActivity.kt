@@ -1,6 +1,7 @@
 package com.launcher.antiadiccion
 
 import android.Manifest
+import android.net.Uri
 import android.os.Bundle
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,11 +11,21 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.core.content.ContextCompat
 import androidx.room.Room
 import com.launcher.antiadiccion.data.calendar.AndroidCalendarioRepository
 import com.launcher.antiadiccion.data.calendar.CalendarCompletionDatabase
+import com.launcher.antiadiccion.data.calendar.CalendarioRepository
+import com.launcher.antiadiccion.data.ranking.CalendarRankingSource
+import com.launcher.antiadiccion.data.ranking.ConnectivityMonitor
+import com.launcher.antiadiccion.data.ranking.FirebaseRankingRepository
+import com.launcher.antiadiccion.data.ranking.FirebaseRankingServices
+import com.launcher.antiadiccion.data.ranking.RankingLocalStore
+import com.launcher.antiadiccion.data.ranking.UsageRankingSource
+import com.launcher.antiadiccion.data.usage.AndroidUsoRepository
 import com.launcher.antiadiccion.data.settings.CalendarCompletionLocalDataEraser
+import com.launcher.antiadiccion.data.settings.RankingCloudLocalDataEraser
 import com.launcher.antiadiccion.data.apps.AndroidAppCatalogRepository
 import com.launcher.antiadiccion.data.apps.DefaultLauncherManager
 import com.launcher.antiadiccion.data.permissions.AndroidCapabilityRepository
@@ -31,6 +42,7 @@ import com.launcher.antiadiccion.presentation.settings.AjustesUiState
 import com.launcher.antiadiccion.presentation.settings.AjustesViewModel
 import com.launcher.antiadiccion.presentation.usage.UsoViewModel
 import com.launcher.antiadiccion.presentation.calendar.CalendarioViewModel
+import com.launcher.antiadiccion.presentation.ranking.AmigosViewModel
 import com.launcher.antiadiccion.domain.settings.LocalDataCategory
 import com.launcher.antiadiccion.domain.settings.ThemeMode
 import com.launcher.antiadiccion.ui.navigation.AppNavigation
@@ -38,6 +50,7 @@ import com.launcher.antiadiccion.ui.navigation.AppDestination
 import com.launcher.antiadiccion.ui.theme.LauncherTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val calendarCompletionDatabase by lazy {
@@ -48,22 +61,42 @@ class MainActivity : ComponentActivity() {
         ).build()
     }
 
+    private val calendarRepository: CalendarioRepository by lazy {
+        AndroidCalendarioRepository(
+            contentResolver = contentResolver,
+            completionDao = calendarCompletionDatabase.completionDao(),
+            hasReadPermission = {
+                ContextCompat.checkSelfPermission(
+                    applicationContext,
+                    Manifest.permission.READ_CALENDAR,
+                ) == PackageManager.PERMISSION_GRANTED
+            },
+        )
+    }
+    private val rankingLocalStore by lazy { RankingLocalStore(applicationContext) }
+    private val connectivityMonitor by lazy { ConnectivityMonitor(applicationContext) }
+    private val firebaseRankingServices by lazy { FirebaseRankingServices(applicationContext) }
+    private val rankingRepository by lazy {
+        FirebaseRankingRepository(
+            services = firebaseRankingServices,
+            localStore = rankingLocalStore,
+            connectivity = connectivityMonitor,
+            aggregateSources = listOf(
+                UsageRankingSource(repository = null),
+                CalendarRankingSource(calendarRepository),
+            ),
+        )
+    }
+    private val rankingCloudEraser by lazy {
+        RankingCloudLocalDataEraser(rankingRepository, rankingLocalStore)
+    }
+
     private val calendarViewModel: CalendarioViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(CalendarioViewModel::class.java)) {
-                    val repository = AndroidCalendarioRepository(
-                        contentResolver = contentResolver,
-                        completionDao = calendarCompletionDatabase.completionDao(),
-                        hasReadPermission = {
-                            ContextCompat.checkSelfPermission(
-                                applicationContext,
-                                Manifest.permission.READ_CALENDAR,
-                            ) == PackageManager.PERMISSION_GRANTED
-                        },
-                    )
-                    return CalendarioViewModel(repository) as T
+                    return CalendarioViewModel(calendarRepository) as T
                 }
                 error("Unsupported ViewModel: ${modelClass.name}")
             }
@@ -77,6 +110,7 @@ class MainActivity : ComponentActivity() {
             homeViewModel.navegar(AppDestination.Home)
         }
         abrirPantallaDeLimite(intent)
+        abrirInvitacion(intent)
     }
 
     private val homeRoleRequest = registerForActivityResult(
@@ -128,6 +162,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val amigosViewModel: AmigosViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                if (modelClass.isAssignableFrom(AmigosViewModel::class.java)) {
+                    return AmigosViewModel(rankingRepository) as T
+                }
+                error("Unsupported ViewModel: ${modelClass.name}")
+            }
+        }
+    }
+
     private val settingsViewModel: AjustesViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -141,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         CalendarCompletionLocalDataEraser(
                             calendarCompletionDatabase.completionDao()::deleteAll,
                         ),
+                        rankingCloudEraser,
                         PreferencesLocalDataEraser(preferences),
                     )
                     return AjustesViewModel(
@@ -158,7 +205,9 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(UsoViewModel::class.java)) {
-                    return UsoViewModel(usoRepository = null) as T
+                    return UsoViewModel(
+                        usoRepository = AndroidUsoRepository(applicationContext),
+                    ) as T
                 }
                 error("Unsupported ViewModel: ${modelClass.name}")
             }
@@ -203,6 +252,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         abrirPantallaDeLimite(intent)
+        abrirInvitacion(intent)
         setContent {
             val settingsState by settingsViewModel.uiState.observeAsState(AjustesUiState.Loading)
             val darkTheme = (settingsState as? AjustesUiState.Data)
@@ -217,12 +267,29 @@ class MainActivity : ComponentActivity() {
                     focusViewModel = focusViewModel,
                     limitViewModel = limitViewModel,
                     calendarViewModel = calendarViewModel,
+                    amigosViewModel = amigosViewModel,
                     onRequestDefaultLauncher = {
                         homeViewModel.crearIntentLauncherPredeterminado()?.let(homeRoleRequest::launch)
                     },
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch {
+            if (connectivityMonitor.isConnected()) {
+                rankingCloudEraser.retryPending()
+            }
+        }
+    }
+
+    private fun abrirInvitacion(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val code = intent.data?.lastPathSegment ?: return
+        homeViewModel.navegar(AppDestination.Amigos)
+        amigosViewModel.unirseConCodigo(code)
     }
 
     internal fun abrirPantallaDeLimite(intent: Intent?) {

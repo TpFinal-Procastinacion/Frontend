@@ -146,6 +146,7 @@ class SettingsContractTest {
             CountingEraser(LocalDataCategory.Limits),
             CountingEraser(LocalDataCategory.Schedules),
             CountingEraser(LocalDataCategory.CalendarCompletions),
+            CountingEraser(LocalDataCategory.CloudRanking),
         )
         lateinit var viewModel: AjustesViewModel
         composeRule.runOnUiThread {

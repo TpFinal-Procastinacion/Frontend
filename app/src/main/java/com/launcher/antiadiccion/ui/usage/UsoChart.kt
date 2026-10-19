@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.launcher.antiadiccion.R
 import com.launcher.antiadiccion.domain.usage.UsoDia
 import com.launcher.antiadiccion.ui.theme.LauncherTokens
@@ -31,10 +32,10 @@ fun UsoChart(
         day.fechaLocal.format(DateTimeFormatter.ofPattern("EE", locale))
     }
     val description = stringResource(R.string.usage_chart_description)
-    val barColor = MaterialTheme.colorScheme.secondary
-    val barCornerRadius = with(LocalDensity.current) {
-        LauncherTokens.Corners.small.toPx()
-    }
+    val barColor = LauncherTokens.colors.barFill
+    val trackColor = LauncherTokens.colors.barTrack
+    val todayBrush = LauncherTokens.colors.todayBarGradient
+    val barCornerRadius = with(LocalDensity.current) { 9.dp.toPx() }
 
     Column(
         modifier = modifier
@@ -50,19 +51,34 @@ fun UsoChart(
             if (days.isNotEmpty()) {
                 val maximumMinutes = days.maxOf { it.minutosTotales }.coerceAtLeast(1)
                 val slotWidth = size.width / days.size
-                val barWidth = slotWidth * 0.48f
+                val barWidth = slotWidth * 0.5f
                 days.forEachIndexed { index, day ->
                     val barHeight = size.height * day.minutosTotales / maximumMinutes
                     val left = slotWidth * index + (slotWidth - barWidth) / 2f
+                    val corner = androidx.compose.ui.geometry.CornerRadius(barCornerRadius)
                     drawRoundRect(
-                        color = barColor,
-                        topLeft = androidx.compose.ui.geometry.Offset(
-                            x = left,
-                            y = size.height - barHeight,
-                        ),
-                        size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barCornerRadius),
+                        color = trackColor,
+                        topLeft = androidx.compose.ui.geometry.Offset(left, 0f),
+                        size = androidx.compose.ui.geometry.Size(barWidth, size.height),
+                        cornerRadius = corner,
                     )
+                    val fillTop = androidx.compose.ui.geometry.Offset(left, size.height - barHeight)
+                    val fillSize = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+                    if (index == days.lastIndex) {
+                        drawRoundRect(
+                            brush = todayBrush,
+                            topLeft = fillTop,
+                            size = fillSize,
+                            cornerRadius = corner,
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = barColor,
+                            topLeft = fillTop,
+                            size = fillSize,
+                            cornerRadius = corner,
+                        )
+                    }
                 }
             }
         }
@@ -81,6 +97,7 @@ fun UsoChart(
                         .testTag("usage-chart-day")
                         .semantics { contentDescription = dayDescription },
                     style = MaterialTheme.typography.labelSmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         }

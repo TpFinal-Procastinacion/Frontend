@@ -9,6 +9,8 @@ import com.launcher.antiadiccion.data.settings.LocalDataDeletionCoordinator
 import com.launcher.antiadiccion.data.settings.PreferencesRepository
 import com.launcher.antiadiccion.domain.settings.ErasureFailure
 import com.launcher.antiadiccion.domain.settings.AppConLimite
+import com.launcher.antiadiccion.domain.settings.ErasureResult
+import com.launcher.antiadiccion.domain.settings.LocalDataCategory
 import com.launcher.antiadiccion.domain.settings.Preferencia
 import com.launcher.antiadiccion.domain.settings.PreferenciaValor
 import java.io.IOException
@@ -202,6 +204,34 @@ class AjustesViewModel(
                         EstadoBorradoLocal.Completed
                     } else {
                         EstadoBorradoLocal.Error(failures)
+                    },
+                )
+            }
+        }
+    }
+
+    fun reintentarBorradoNube() {
+        val current = _uiState.value as? AjustesUiState.Data ?: return
+        val failed = current.deletionState as? EstadoBorradoLocal.Error ?: return
+        if (failed.failures.none { it.category == LocalDataCategory.CloudRanking }) return
+
+        _uiState.value = current.copy(deletionState = EstadoBorradoLocal.InProgress)
+        viewModelScope.launch {
+            val result = try {
+                deletionCoordinator.retry(LocalDataCategory.CloudRanking)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: IOException) {
+                ErasureResult.Failure
+            }
+            updateData { state ->
+                state.copy(
+                    deletionState = if (result == ErasureResult.Success) {
+                        EstadoBorradoLocal.Completed
+                    } else {
+                        EstadoBorradoLocal.Error(
+                            listOf(ErasureFailure(LocalDataCategory.CloudRanking)),
+                        )
                     },
                 )
             }

@@ -5,6 +5,7 @@ enum class LocalDataCategory {
     Limits,
     Schedules,
     CalendarCompletions,
+    CloudRanking,
     Configuration,
 }
 

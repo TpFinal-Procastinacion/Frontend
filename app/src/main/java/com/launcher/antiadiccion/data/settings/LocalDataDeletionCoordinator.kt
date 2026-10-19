@@ -21,15 +21,22 @@ class LocalDataDeletionCoordinator(
     suspend fun eraseAll(): List<ErasureFailure> {
         val failures = mutableListOf<ErasureFailure>()
         for (eraser in erasers) {
-            val result = try {
-                eraser.erase()
-            } catch (_: IOException) {
-                ErasureResult.Failure
-            }
+            val result = erase(eraser)
             if (result == ErasureResult.Failure) {
                 failures += ErasureFailure(eraser.category)
             }
         }
         return failures
+    }
+
+    suspend fun retry(category: LocalDataCategory): ErasureResult {
+        val eraser = erasers.single { it.category == category }
+        return erase(eraser)
+    }
+
+    private suspend fun erase(eraser: LocalDataEraser): ErasureResult = try {
+        eraser.erase()
+    } catch (_: IOException) {
+        ErasureResult.Failure
     }
 }

@@ -22,6 +22,7 @@ import com.launcher.antiadiccion.data.settings.EmptyLocalDataEraser
 import com.launcher.antiadiccion.data.settings.LocalDataDeletionCoordinator
 import com.launcher.antiadiccion.data.settings.PreferencesLocalDataEraser
 import com.launcher.antiadiccion.data.settings.PreferencesRepository
+import com.launcher.antiadiccion.data.ranking.FakeRankingRepository
 import com.launcher.antiadiccion.domain.permissions.CapabilityId
 import com.launcher.antiadiccion.domain.permissions.EstadoPermiso
 import com.launcher.antiadiccion.domain.settings.AppConLimite
@@ -37,6 +38,7 @@ import com.launcher.antiadiccion.presentation.limit.LimiteAlcanzadoViewModel
 import com.launcher.antiadiccion.presentation.permissions.PermisosViewModel
 import com.launcher.antiadiccion.presentation.settings.AjustesViewModel
 import com.launcher.antiadiccion.presentation.usage.UsoViewModel
+import com.launcher.antiadiccion.presentation.ranking.AmigosViewModel
 import com.launcher.antiadiccion.ui.theme.LauncherTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
@@ -108,6 +110,7 @@ class HomeLimitNavigationTest {
                         EmptyLocalDataEraser(LocalDataCategory.Limits),
                         EmptyLocalDataEraser(LocalDataCategory.Schedules),
                         EmptyLocalDataEraser(LocalDataCategory.CalendarCompletions),
+                        EmptyLocalDataEraser(LocalDataCategory.CloudRanking),
                         PreferencesLocalDataEraser(preferences),
                     ),
                 ),
@@ -141,6 +144,9 @@ class HomeLimitNavigationTest {
 
                             override suspend fun contarCompletadas() = 0
                         },
+                    ),
+                    amigosViewModel = AmigosViewModel(
+                        FakeRankingRepository(),
                     ),
                     onRequestDefaultLauncher = {},
                 )

@@ -63,7 +63,7 @@ Every task follows `- [ ] T### [P?] [US1?] Description with file path`. `[P]` me
 
 **Purpose**: Run the automated suite and the end-to-end checks defined for this feature.
 
-- [ ] T016 Run `.\gradlew.bat :app:testDebugUnitTest`, `.\gradlew.bat :app:assembleDebug`, and `.\gradlew.bat :app:connectedDebugAndroidTest`, then execute the device/emulator persistence, provider-unchanged, permission-revocation, sub-one-second UI update, recurring-series, and confirmed-deletion scenarios in `specs/004-calendario/quickstart.md`.
+- [X] T016 Run `.\gradlew.bat :app:testDebugUnitTest`, `.\gradlew.bat :app:assembleDebug`, and `.\gradlew.bat :app:connectedDebugAndroidTest`, then execute the device/emulator persistence, provider-unchanged, permission-revocation, sub-one-second UI update, recurring-series, and confirmed-deletion scenarios in `specs/004-calendario/quickstart.md`.
 
 ## Dependencies & Execution Order
 

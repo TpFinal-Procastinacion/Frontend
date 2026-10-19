@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -33,8 +34,11 @@ import com.launcher.antiadiccion.presentation.usage.UsoUiState
 import com.launcher.antiadiccion.presentation.usage.UsoViewModel
 import com.launcher.antiadiccion.presentation.calendar.CalendarioUiState
 import com.launcher.antiadiccion.presentation.calendar.CalendarioViewModel
+import com.launcher.antiadiccion.presentation.ranking.AmigosUiState
+import com.launcher.antiadiccion.presentation.ranking.AmigosViewModel
 import com.launcher.antiadiccion.ui.components.LauncherNavigationBar
 import com.launcher.antiadiccion.ui.calendar.CalendarioScreen
+import com.launcher.antiadiccion.ui.ranking.AmigosScreen
 import com.launcher.antiadiccion.ui.home.HomeScreen
 import com.launcher.antiadiccion.ui.focus.ModoFocusConfigScreen
 import com.launcher.antiadiccion.ui.limit.LimiteAlcanzadoScreen
@@ -51,8 +55,10 @@ fun AppNavigation(
     focusViewModel: ModoFocusViewModel,
     limitViewModel: LimiteAlcanzadoViewModel,
     calendarViewModel: CalendarioViewModel,
+    amigosViewModel: AmigosViewModel,
     onRequestDefaultLauncher: () -> Unit,
 ) {
+    val context = LocalContext.current
     val state by homeViewModel.uiState.observeAsState(HomeUiState.Loading)
     val permissionsState by permissionsViewModel.uiState.observeAsState(PermisosUiState.Loading)
     val settingsState by settingsViewModel.uiState.observeAsState(AjustesUiState.Loading)
@@ -60,6 +66,7 @@ fun AppNavigation(
     val focusState by focusViewModel.uiState.observeAsState(ModoFocusConfigUiState.Loading)
     val limitState by limitViewModel.uiState.observeAsState(LimiteAlcanzadoUiState.Loading)
     val calendarState by calendarViewModel.uiState.observeAsState(CalendarioUiState.Loading)
+    val amigosState by amigosViewModel.uiState.observeAsState(AmigosUiState.Cargando)
     val limitAction by limitViewModel.navigationAction.observeAsState()
     val selectedDestination by homeViewModel.selectedDestination.observeAsState(AppDestination.Home)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -85,6 +92,9 @@ fun AppNavigation(
         if (selectedDestination == AppDestination.Calendario) {
             calendarViewModel.refrescar()
         }
+        if (selectedDestination == AppDestination.Amigos) {
+            amigosViewModel.refrescar()
+        }
     }
 
     DisposableEffect(lifecycleOwner, homeViewModel, permissionsViewModel) {
@@ -94,6 +104,9 @@ fun AppNavigation(
                 permissionsViewModel.refrescarEstados()
                 if (homeViewModel.selectedDestination.value == AppDestination.Calendario) {
                     calendarViewModel.refrescar()
+                }
+                if (homeViewModel.selectedDestination.value == AppDestination.Amigos) {
+                    amigosViewModel.refrescar()
                 }
             }
         }
@@ -120,6 +133,8 @@ fun AppNavigation(
                 onInteractWithAlert = homeViewModel::interactuarConAviso,
                 onOpenCalendar = homeViewModel::navegarCalendario,
                 onRequestDefaultLauncher = onRequestDefaultLauncher,
+                todayUsageMinutes = (usageState as? UsoUiState.Data)?.resumen?.minutosTotalesHoy,
+                onOpenUsage = { homeViewModel.navegar(AppDestination.Uso) },
                 modifier = Modifier.padding(contentPadding),
             )
             AppDestination.Calendario -> CalendarioScreen(
@@ -128,6 +143,24 @@ fun AppNavigation(
                 onToggleTask = calendarViewModel::alternarHecha,
                 onOpenPermissions = { homeViewModel.navegar(AppDestination.Permisos) },
                 onRetry = calendarViewModel::refrescar,
+                modifier = Modifier.padding(contentPadding),
+            )
+            AppDestination.Amigos -> AmigosScreen(
+                state = amigosState,
+                onRetry = amigosViewModel::refrescar,
+                onSelectMetric = amigosViewModel::seleccionarMetrica,
+                onGenerateInvitation = amigosViewModel::generarInvitacion,
+                onJoinWithCode = amigosViewModel::unirseConCodigo,
+                onChangeAlias = amigosViewModel::cambiarAlias,
+                onShareInvitation = { invitation ->
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, invitation)
+                    }
+                    context.startActivity(
+                        android.content.Intent.createChooser(intent, null),
+                    )
+                },
                 modifier = Modifier.padding(contentPadding),
             )
             AppDestination.Permisos -> PermisosScreen(
@@ -145,6 +178,7 @@ fun AppNavigation(
                 onDismissDeletionResult = settingsViewModel::limpiarResultadoBorrado,
                 onNavigateToPermissions = { homeViewModel.navegar(AppDestination.Permisos) },
                 onRetry = settingsViewModel::cargar,
+                onRetryCloudDeletion = settingsViewModel::reintentarBorradoNube,
                 onMoveLimit = settingsViewModel::onMoverDeslizador,
                 onExpandMoreApps = settingsViewModel::onExpandirVerMasApps,
                 onNavigateToFocus = { homeViewModel.navegar(AppDestination.ModoFocus) },

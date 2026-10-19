@@ -1,0 +1,14 @@
+{
+  "name": "antiadiccion-ranking-rules",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:emulator": "firebase emulators:exec --only auth,firestore \"npm test\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0",
+    "firebase-tools": "^14.10.1"
+  }
+}

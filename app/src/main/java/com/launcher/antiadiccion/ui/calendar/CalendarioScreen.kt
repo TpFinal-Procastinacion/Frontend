@@ -1,6 +1,10 @@
 package com.launcher.antiadiccion.ui.calendar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import com.launcher.antiadiccion.ui.components.LauncherCard
+import com.launcher.antiadiccion.ui.components.LauncherPanel
+import com.launcher.antiadiccion.ui.components.LauncherScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,9 +55,14 @@ fun CalendarioScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(LauncherTokens.Spacing.standard),
+            .padding(horizontal = LauncherTokens.Spacing.standard)
+            .padding(bottom = LauncherTokens.Spacing.standard),
         verticalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.standard),
     ) {
+        LauncherScreenHeader(
+            title = stringResource(R.string.destination_calendar),
+            eyebrow = stringResource(R.string.calendar_eyebrow),
+        )
         when (state) {
             CalendarioUiState.Loading -> Text(stringResource(R.string.calendar_loading))
             CalendarioUiState.Error -> CalendarMessage(
@@ -102,16 +111,16 @@ private fun CalendarWeekAndTasks(
     onToggleTask: (IdentidadTareaCalendario) -> Unit,
 ) {
     CalendarWeek(week, selectedDay, onSelectDay)
-    Text(
-        text = if (selectedDay == week.hoy) {
+    LauncherPanel(
+        title = if (selectedDay == week.hoy) {
             stringResource(R.string.calendar_today_tasks)
         } else {
             stringResource(R.string.calendar_selected_day_tasks)
         },
-        style = MaterialTheme.typography.titleMedium,
-    )
-    tasks.forEach { task ->
-        CalendarTaskRow(task, onToggleTask)
+    ) {
+        tasks.forEach { task ->
+            CalendarTaskRow(task, onToggleTask)
+        }
     }
 }
 
@@ -123,6 +132,8 @@ private fun CalendarWeek(
 ) {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val dayFormatter = DateTimeFormatter.ofPattern("EE", locale)
+    LauncherPanel {
+    LauncherCard {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(LauncherTokens.Spacing.xSmall),
@@ -138,6 +149,14 @@ private fun CalendarWeek(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = LauncherTokens.Spacing.touchTarget)
+                    .background(
+                        color = if (day == selectedDay) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
+                        },
+                        shape = LauncherTokens.shapes.small,
+                    )
                     .clickable { onSelectDay(day) }
                     .semantics {
                         contentDescription = description
@@ -150,24 +169,26 @@ private fun CalendarWeek(
             ) {
                 Text(
                     text = dayName,
-                    color = if (day == week.hoy) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        day == selectedDay -> MaterialTheme.colorScheme.onPrimary
+                        day == week.hoy -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     style = MaterialTheme.typography.labelSmall,
                 )
                 Text(
                     text = day.dayOfMonth.toString(),
-                    color = if (day == week.hoy) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
+                    color = when {
+                        day == selectedDay -> MaterialTheme.colorScheme.onPrimary
+                        day == week.hoy -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurface
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
         }
+    }
+    }
     }
 }
 
@@ -188,14 +209,12 @@ private fun CalendarTaskRow(
             .withLocale(LocalConfiguration.current.locales[0] ?: Locale.getDefault())
             .format(task.startTime.atZone(ZoneId.systemDefault()))
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LauncherCard {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = LauncherTokens.Spacing.standard),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f).padding(vertical = LauncherTokens.Spacing.small)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.bodyLarge)
                 Text(text = time, style = MaterialTheme.typography.bodyMedium)
             }

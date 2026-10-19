@@ -12,6 +12,10 @@ out/
 *.jar
 *.log
 .env*
+google-services.json
+firebase-debug.log
+.firebase/
+firebase/node_modules/
 
 # Operating system files
 .DS_Store
