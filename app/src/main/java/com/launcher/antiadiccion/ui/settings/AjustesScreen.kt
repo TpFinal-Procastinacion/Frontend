@@ -54,6 +54,7 @@ fun AjustesScreen(
     onMoveLimit: (String, Float) -> Unit = { _, _ -> },
     onExpandMoreApps: () -> Unit = {},
     onNavigateToFocus: () -> Unit = {},
+    accountSection: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -85,6 +86,7 @@ fun AjustesScreen(
             onMoveLimit = onMoveLimit,
             onExpandMoreApps = onExpandMoreApps,
             onNavigateToFocus = onNavigateToFocus,
+            accountSection = accountSection,
             modifier = modifier,
         )
     }
@@ -104,6 +106,7 @@ private fun SettingsContent(
     onMoveLimit: (String, Float) -> Unit,
     onExpandMoreApps: () -> Unit,
     onNavigateToFocus: () -> Unit,
+    accountSection: (@Composable () -> Unit)?,
     modifier: Modifier,
 ) {
     var showDeleteDialog by remember(state.deletionState) {
@@ -124,6 +127,7 @@ private fun SettingsContent(
             title = stringResource(R.string.settings_title),
             eyebrow = stringResource(R.string.settings_eyebrow),
         )
+        accountSection?.invoke()
         LauncherPanel(title = stringResource(R.string.settings_general_title)) {
             PreferenceSwitch(
                 label = stringResource(R.string.settings_notifications),

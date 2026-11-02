@@ -2,9 +2,12 @@ package com.launcher.antiadiccion.presentation.home
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Intent
+import com.launcher.antiadiccion.domain.account.Sesion
+import com.launcher.antiadiccion.presentation.account.AccountSessionObserver
 import com.launcher.antiadiccion.data.apps.AppCatalogRepository
 import com.launcher.antiadiccion.data.apps.DefaultLauncherManager
 import com.launcher.antiadiccion.ui.navigation.AppDestination
@@ -14,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 class HomeViewModel(
     private val appCatalogRepository: AppCatalogRepository,
     private val defaultLauncherManager: DefaultLauncherManager,
+    private val sessionObserver: AccountSessionObserver? = null,
 ) : ViewModel() {
     private val _uiState = MutableLiveData<HomeUiState>(HomeUiState.Loading)
     val uiState: LiveData<HomeUiState> = _uiState
@@ -24,10 +28,19 @@ class HomeViewModel(
     private var loading = true
     private var hasError = false
     private var alerts = emptyList<HomeAlert>()
+    private var accountName: String? = null
+    private val sessionLiveObserver = Observer<Sesion> { sesion ->
+        val name = sesion.nombre()?.takeIf { sesion.isActiva }
+        if (name != accountName) {
+            accountName = name
+            publishState()
+        }
+    }
     private val packageChangeRegistration =
         appCatalogRepository.registerPackageChangeListener(::actualizarApps)
 
     init {
+        sessionObserver?.sesion?.observeForever(sessionLiveObserver)
         actualizarApps()
     }
 
@@ -95,7 +108,8 @@ class HomeViewModel(
             return
         }
 
-        if (apps.isEmpty() && alerts.isEmpty()) {
+        // Con cuenta iniciada se usa Data aunque no haya apps, para conservar el saludo personal.
+        if (apps.isEmpty() && alerts.isEmpty() && accountName == null) {
             _uiState.value = HomeUiState.Empty
             return
         }
@@ -107,10 +121,12 @@ class HomeViewModel(
             apps = apps,
             isDefaultLauncher = defaultLauncherManager.isDefaultLauncher(),
             selectedDestination = _selectedDestination.value ?: AppDestination.Home,
+            nombreCuenta = accountName,
         )
     }
 
     override fun onCleared() {
+        sessionObserver?.sesion?.removeObserver(sessionLiveObserver)
         packageChangeRegistration.close()
         super.onCleared()
     }

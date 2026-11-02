@@ -5,7 +5,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseException
-import com.launcher.antiadiccion.domain.ranking.Alias
 import com.launcher.antiadiccion.domain.ranking.Clasificacion
 import com.launcher.antiadiccion.domain.ranking.CodigoGrupo
 import com.launcher.antiadiccion.domain.ranking.GrupoAmigos
@@ -48,6 +47,10 @@ class AmigosViewModel(
                     return@launch
                 }
                 ResultadoOperacion.SinConexion -> Unit
+                ResultadoOperacion.SinSesion -> {
+                    _uiState.value = AmigosUiState.SinSesion
+                    return@launch
+                }
                 else -> Unit
             }
             repository.observarClasificacion().collect(::publishRanking)
@@ -90,18 +93,6 @@ class AmigosViewModel(
         }
     }
 
-    fun cambiarAlias(texto: String) {
-        val alias = try {
-            Alias.desdeTexto(texto)
-        } catch (_: IllegalArgumentException) {
-            setAviso(AmigosAviso.INVALID_ALIAS)
-            return
-        }
-        viewModelScope.launch {
-            handleOperation(repository.cambiarAlias(alias))
-        }
-    }
-
     fun salirDelGrupo(textoCodigo: String) {
         val code = try {
             CodigoGrupo.desdeTextoOLink(textoCodigo)
@@ -117,6 +108,7 @@ class AmigosViewModel(
     private suspend fun handleOperation(result: ResultadoOperacion) {
         when (result) {
             ResultadoOperacion.Exito -> refrescar()
+            ResultadoOperacion.SinSesion -> _uiState.value = AmigosUiState.SinSesion
             ResultadoOperacion.CodigoInvalido -> setAviso(AmigosAviso.INVALID_GROUP_CODE)
             ResultadoOperacion.GrupoLleno -> setAviso(AmigosAviso.GROUP_FULL)
             ResultadoOperacion.LimiteGrupos -> setAviso(AmigosAviso.GROUP_LIMIT)
@@ -129,6 +121,12 @@ class AmigosViewModel(
     private fun publishRanking(result: ResultadoRanking) {
         when (result) {
             ResultadoRanking.Cargando -> _uiState.value = AmigosUiState.Cargando
+            ResultadoRanking.SinSesion -> {
+                currentGroups = emptyList()
+                currentUid = null
+                invitationCode = null
+                _uiState.value = AmigosUiState.SinSesion
+            }
             is ResultadoRanking.Datos -> {
                 currentGroups = result.grupos
                 currentUid = result.uidPropio

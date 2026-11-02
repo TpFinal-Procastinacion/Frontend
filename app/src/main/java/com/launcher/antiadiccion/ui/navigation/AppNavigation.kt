@@ -36,6 +36,19 @@ import com.launcher.antiadiccion.presentation.calendar.CalendarioUiState
 import com.launcher.antiadiccion.presentation.calendar.CalendarioViewModel
 import com.launcher.antiadiccion.presentation.ranking.AmigosUiState
 import com.launcher.antiadiccion.presentation.ranking.AmigosViewModel
+import com.launcher.antiadiccion.presentation.account.AccountViewModels
+import com.launcher.antiadiccion.presentation.account.CuentaEvento
+import com.launcher.antiadiccion.presentation.account.InicioSesionEvento
+import com.launcher.antiadiccion.presentation.account.InicioSesionUiState
+import com.launcher.antiadiccion.presentation.account.CuentaUiState
+import com.launcher.antiadiccion.presentation.account.RecuperarContrasenaUiState
+import com.launcher.antiadiccion.presentation.account.RecuperarEvento
+import com.launcher.antiadiccion.presentation.account.RegistroEvento
+import com.launcher.antiadiccion.presentation.account.RegistroUiState
+import com.launcher.antiadiccion.ui.account.CuentaSection
+import com.launcher.antiadiccion.ui.account.InicioSesionScreen
+import com.launcher.antiadiccion.ui.account.RecuperarContrasenaScreen
+import com.launcher.antiadiccion.ui.account.RegistroScreen
 import com.launcher.antiadiccion.ui.components.LauncherNavigationBar
 import com.launcher.antiadiccion.ui.calendar.CalendarioScreen
 import com.launcher.antiadiccion.ui.ranking.AmigosScreen
@@ -57,8 +70,14 @@ fun AppNavigation(
     calendarViewModel: CalendarioViewModel,
     amigosViewModel: AmigosViewModel,
     onRequestDefaultLauncher: () -> Unit,
+    account: AccountViewModels? = null,
 ) {
     val context = LocalContext.current
+    val accountDestinations = setOf(
+        AppDestination.InicioSesion,
+        AppDestination.Registro,
+        AppDestination.RecuperarContrasena,
+    )
     val state by homeViewModel.uiState.observeAsState(HomeUiState.Loading)
     val permissionsState by permissionsViewModel.uiState.observeAsState(PermisosUiState.Loading)
     val settingsState by settingsViewModel.uiState.observeAsState(AjustesUiState.Loading)
@@ -71,6 +90,22 @@ fun AppNavigation(
     val selectedDestination by homeViewModel.selectedDestination.observeAsState(AppDestination.Home)
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val sesion = account?.sesion?.sesion?.observeAsState()?.value
+    LaunchedEffect(sesion?.avisoRevocada()) {
+        if (sesion?.avisoRevocada() == true) {
+            android.widget.Toast.makeText(
+                context,
+                context.getString(R.string.account_session_revoked),
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    // Al iniciar sesión desde cualquier pantalla de cuenta se vuelve a Home.
+    LaunchedEffect(sesion?.isActiva, selectedDestination) {
+        if (sesion?.isActiva == true && selectedDestination in accountDestinations) {
+            homeViewModel.navegar(AppDestination.Home)
+        }
+    }
     LaunchedEffect(limitAction) {
         when (val action = limitAction) {
             LimiteAlcanzadoNavigationAction.Close -> homeViewModel.navegar(AppDestination.Home)
@@ -116,7 +151,9 @@ fun AppNavigation(
 
     Scaffold(
         bottomBar = {
-            if (selectedDestination != AppDestination.LimiteAlcanzado) {
+            if (selectedDestination != AppDestination.LimiteAlcanzado &&
+                selectedDestination !in accountDestinations
+            ) {
                 LauncherNavigationBar(
                     selectedDestination = selectedDestination
                         .takeIf(AppDestination::isBottomNavigationItem)
@@ -151,7 +188,7 @@ fun AppNavigation(
                 onSelectMetric = amigosViewModel::seleccionarMetrica,
                 onGenerateInvitation = amigosViewModel::generarInvitacion,
                 onJoinWithCode = amigosViewModel::unirseConCodigo,
-                onChangeAlias = amigosViewModel::cambiarAlias,
+                onOpenSignIn = { homeViewModel.navegar(AppDestination.InicioSesion) },
                 onShareInvitation = { invitation ->
                     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -182,6 +219,29 @@ fun AppNavigation(
                 onMoveLimit = settingsViewModel::onMoverDeslizador,
                 onExpandMoreApps = settingsViewModel::onExpandirVerMasApps,
                 onNavigateToFocus = { homeViewModel.navegar(AppDestination.ModoFocus) },
+                accountSection = account?.let { vms ->
+                    {
+                        val cuentaState by vms.cuenta.uiState.observeAsState(CuentaUiState.SinSesion)
+                        val cuentaEvent by vms.cuenta.eventos.observeAsState()
+                        LaunchedEffect(cuentaEvent?.id) {
+                            val event = cuentaEvent ?: return@LaunchedEffect
+                            if (event.contenido == CuentaEvento.IR_INICIO_SESION) {
+                                homeViewModel.navegar(AppDestination.InicioSesion)
+                            }
+                            vms.cuenta.consumirEvento(event.id)
+                        }
+                        CuentaSection(
+                            state = cuentaState,
+                            onSignIn = vms.cuenta::irInicioSesion,
+                            onSignOut = vms.cuenta::cerrarSesion,
+                            onRequestDelete = vms.cuenta::solicitarEliminarCuenta,
+                            onConfirmDelete = vms.cuenta::confirmarEliminacion,
+                            onCancelDelete = vms.cuenta::cancelarEliminacion,
+                            onRetryDelete = vms.cuenta::reintentarEliminacion,
+                            onReauthenticate = vms.cuenta::reautenticar,
+                        )
+                    }
+                },
                 modifier = Modifier.padding(contentPadding),
             )
             AppDestination.ModoFocus -> ModoFocusConfigScreen(
@@ -214,6 +274,90 @@ fun AppNavigation(
                 onOpenAlternative = limitViewModel::abrirAlternativa,
                 modifier = Modifier.padding(contentPadding),
             )
+            AppDestination.InicioSesion -> if (account != null) {
+                val loginState by account.inicioSesion.uiState.observeAsState(InicioSesionUiState())
+                val loginEvent by account.inicioSesion.eventos.observeAsState()
+                LaunchedEffect(loginEvent?.id) {
+                    val event = loginEvent ?: return@LaunchedEffect
+                    when (event.contenido) {
+                        InicioSesionEvento.IR_HOME -> homeViewModel.navegar(AppDestination.Home)
+                        InicioSesionEvento.IR_REGISTRO -> homeViewModel.navegar(AppDestination.Registro)
+                        InicioSesionEvento.IR_RECUPERACION ->
+                            homeViewModel.navegar(AppDestination.RecuperarContrasena)
+                    }
+                    account.inicioSesion.consumirEvento(event.id)
+                }
+                InicioSesionScreen(
+                    state = loginState,
+                    onEmailChange = account.inicioSesion::cambiarCorreo,
+                    onPasswordChange = account.inicioSesion::cambiarContrasena,
+                    onTogglePasswordVisibility = account.inicioSesion::alternarMostrarContrasena,
+                    onSignIn = account.inicioSesion::iniciarSesion,
+                    onGoRegister = account.inicioSesion::irRegistro,
+                    onGoRecover = account.inicioSesion::irRecuperacion,
+                    onContinueWithoutAccount = account.inicioSesion::continuarSinCuenta,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            } else {
+                DestinationPlaceholder(
+                    title = stringResource(selectedDestination.labelResId),
+                    destination = selectedDestination,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            }
+            AppDestination.Registro -> if (account != null) {
+                val registerState by account.registro.uiState.observeAsState(RegistroUiState())
+                val registerEvent by account.registro.eventos.observeAsState()
+                LaunchedEffect(registerEvent?.id) {
+                    val event = registerEvent ?: return@LaunchedEffect
+                    when (event.contenido) {
+                        RegistroEvento.IR_HOME -> homeViewModel.navegar(AppDestination.Home)
+                        RegistroEvento.IR_INICIO_SESION -> homeViewModel.navegar(AppDestination.InicioSesion)
+                    }
+                    account.registro.consumirEvento(event.id)
+                }
+                RegistroScreen(
+                    state = registerState,
+                    onFieldChange = account.registro::editarCampo,
+                    onGenderSelected = account.registro::elegirGenero,
+                    onCountrySelected = account.registro::elegirPais,
+                    onTogglePasswordVisibility = account.registro::alternarMostrarContrasena,
+                    onUsernameFocusLost = account.registro::comprobarUsername,
+                    onRegister = account.registro::registrarse,
+                    onGoSignIn = account.registro::irInicioSesion,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            } else {
+                DestinationPlaceholder(
+                    title = stringResource(selectedDestination.labelResId),
+                    destination = selectedDestination,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            }
+            AppDestination.RecuperarContrasena -> if (account != null) {
+                val recoverState by account.recuperar.uiState.observeAsState(RecuperarContrasenaUiState())
+                val recoverEvent by account.recuperar.eventos.observeAsState()
+                LaunchedEffect(recoverEvent?.id) {
+                    val event = recoverEvent ?: return@LaunchedEffect
+                    if (event.contenido == RecuperarEvento.VOLVER_INICIO_SESION) {
+                        homeViewModel.navegar(AppDestination.InicioSesion)
+                    }
+                    account.recuperar.consumirEvento(event.id)
+                }
+                RecuperarContrasenaScreen(
+                    state = recoverState,
+                    onEmailChange = account.recuperar::cambiarCorreo,
+                    onRequestRecovery = account.recuperar::solicitarRecuperacion,
+                    onBackToSignIn = account.recuperar::volverInicioSesion,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            } else {
+                DestinationPlaceholder(
+                    title = stringResource(selectedDestination.labelResId),
+                    destination = selectedDestination,
+                    modifier = Modifier.padding(contentPadding),
+                )
+            }
             else -> DestinationPlaceholder(
                 title = stringResource(selectedDestination.labelResId),
                 destination = selectedDestination,

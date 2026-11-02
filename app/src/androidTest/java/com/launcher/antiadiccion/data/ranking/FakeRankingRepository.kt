@@ -1,6 +1,5 @@
 package com.launcher.antiadiccion.data.ranking
 
-import com.launcher.antiadiccion.domain.ranking.Alias
 import com.launcher.antiadiccion.domain.ranking.CodigoGrupo
 import com.launcher.antiadiccion.domain.ranking.RankingRepository
 import com.launcher.antiadiccion.domain.ranking.ResultadoOperacion
@@ -21,6 +20,5 @@ class FakeRankingRepository : RankingRepository {
         return ResultadoOperacion.Exito
     }
     override suspend fun salir(codigo: CodigoGrupo) = ResultadoOperacion.Exito
-    override suspend fun cambiarAlias(alias: Alias) = ResultadoOperacion.Exito
     override suspend fun borrarDatosEnNube() = ResultadoOperacion.Exito
 }

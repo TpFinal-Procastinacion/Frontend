@@ -16,6 +16,10 @@ private fun AmigosLoadingPreview() = AmigosPreview(AmigosUiState.Cargando)
 
 @Preview
 @Composable
+private fun AmigosSignedOutPreview() = AmigosPreview(AmigosUiState.SinSesion)
+
+@Preview
+@Composable
 private fun AmigosEmptyPreview() = AmigosPreview(AmigosUiState.Vacio(null, null))
 
 @Preview
@@ -59,7 +63,6 @@ private fun AmigosPreview(state: AmigosUiState) {
             onSelectMetric = {},
             onGenerateInvitation = {},
             onJoinWithCode = {},
-            onChangeAlias = {},
             onShareInvitation = {},
         )
     }

@@ -16,6 +16,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HomePerformanceTest {
+    @org.junit.Before
+    fun skipAccountOffer() = kotlinx.coroutines.runBlocking {
+        // La oferta inicial de cuenta ocuparía la pantalla de inicio en una instalación limpia.
+        com.launcher.antiadiccion.data.account.AccountOfferStore(
+            ApplicationProvider.getApplicationContext<Context>(),
+        ).marcarMostrada()
+    }
+
     @Test
     fun pressingHomeShowsTheLauncherWithinOneSecond() {
         val context = ApplicationProvider.getApplicationContext<Context>()

@@ -2,9 +2,39 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedInAnonymously() {
+    function isRegistered() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // Identidad anónima de la versión 005: solo puede retirar su propia membresía (migración).
+    function legacyAnonymous() {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/perfiles/$(uid);
+    }
+
+    function profileState() {
+      return get(profilePath(request.auth.uid)).data.estado;
+    }
+
+    // Cuenta registrada con perfil activo: la única identidad que usa el ranking.
+    function activeAccount() {
+      return isRegistered()
+        && exists(profilePath(request.auth.uid))
+        && profileState() == 'activo';
+    }
+
+    // Quien se está eliminando solo puede retirar su membresía, nunca publicar.
+    function mayLeave() {
+      return activeAccount()
+        || legacyAnonymous()
+        || (isRegistered()
+          && exists(profilePath(request.auth.uid))
+          && profileState() == 'eliminando');
     }
 
     function groupPath(code) {
@@ -16,7 +46,7 @@ service cloud.firestore {
     }
 
     function isMember(code) {
-      return signedInAnonymously()
+      return activeAccount()
         && exists(memberPath(code, request.auth.uid));
     }
 
@@ -24,8 +54,13 @@ service cloud.firestore {
       return code.matches('^[A-HJ-KM-NP-Z2-9]{10}$');
     }
 
+    function validUsername(value) {
+      return value is string && value.matches('^[a-z0-9._]{3,20}$');
+    }
+
     function validMember(data) {
       return data.keys().hasOnly([
+          'uid',
           'alias',
           'tiempoUsoMs',
           'tareasCompletadas',
@@ -35,6 +70,7 @@ service cloud.firestore {
           'expiraEn'
         ])
         && data.keys().hasAll([
+          'uid',
           'alias',
           'tiempoUsoMs',
           'tareasCompletadas',
@@ -43,9 +79,8 @@ service cloud.firestore {
           'actualizadoEn',
           'expiraEn'
         ])
-        && data.alias is string
-        && data.alias.size() >= 2
-        && data.alias.size() <= 20
+        && data.uid == request.auth.uid
+        && data.alias == get(profilePath(request.auth.uid)).data.username
         && (data.tiempoUsoMs == null || (data.tiempoUsoMs is int && data.tiempoUsoMs >= 0))
         && (data.tareasCompletadas == null || (data.tareasCompletadas is int && data.tareasCompletadas >= 0))
         && (data.rachaDias == null || (data.rachaDias is int && data.rachaDias >= 0))
@@ -56,11 +91,79 @@ service cloud.firestore {
         && data.expiraEn > request.time;
     }
 
-    match /grupos/{code} {
-      allow get: if signedInAnonymously();
+    // Perfil privado: legible solo por su dueño; nunca se expone a otros usuarios (XV.d).
+    match /perfiles/{uid} {
+      allow get: if isRegistered() && request.auth.uid == uid;
       allow list: if false;
 
-      allow create: if signedInAnonymously()
+      allow create: if isRegistered()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'nombre', 'apellido', 'username', 'genero', 'pais', 'fechaNacimiento', 'estado'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'nombre', 'apellido', 'username', 'genero', 'pais', 'fechaNacimiento', 'estado'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 60
+        && request.resource.data.apellido is string
+        && request.resource.data.apellido.size() > 0
+        && request.resource.data.apellido.size() <= 60
+        && validUsername(request.resource.data.username)
+        && request.resource.data.genero in ['FEMENINO', 'MASCULINO', 'OTRO', 'PREFIERO_NO_DECIR']
+        && request.resource.data.pais.matches('^[A-Z]{2}$')
+        && request.resource.data.fechaNacimiento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.estado == 'activo'
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid
+        && !exists(usernamePath(request.resource.data.username));
+
+      // Única transición permitida: activo -> eliminando, e irreversible.
+      allow update: if isRegistered()
+        && request.auth.uid == uid
+        && resource.data.estado == 'activo'
+        && request.resource.data.estado == 'eliminando'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']);
+
+      allow delete: if isRegistered()
+        && request.auth.uid == uid
+        && resource.data.estado == 'eliminando'
+        && !existsAfter(usernamePath(resource.data.username));
+    }
+
+    function usernamePath(username) {
+      return /databases/$(database)/documents/usernames/$(username);
+    }
+
+    // Reserva única de username: solo expone username -> uid, sin listados.
+    match /usernames/{username} {
+      allow get: if isRegistered();
+      allow list: if false;
+
+      allow create: if isRegistered()
+        && validUsername(username)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(profilePath(request.auth.uid)).data.username == username;
+
+      allow update: if false;
+
+      allow delete: if isRegistered()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    // Consulta de las propias membresías por propietario (limpieza al eliminar la cuenta).
+    match /{path=**}/miembros/{uid} {
+      allow list: if mayLeave()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    match /grupos/{code} {
+      allow get: if activeAccount();
+      allow list: if false;
+
+      allow create: if activeAccount()
         && validCode(code)
         && request.resource.data.keys().hasOnly(['creadoEn', 'cantidadMiembros'])
         && request.resource.data.keys().hasAll(['creadoEn', 'cantidadMiembros'])
@@ -68,8 +171,7 @@ service cloud.firestore {
         && request.resource.data.cantidadMiembros == 1
         && existsAfter(memberPath(code, request.auth.uid));
 
-      allow update: if signedInAnonymously()
-        && request.resource.data.keys().hasOnly(['creadoEn', 'cantidadMiembros'])
+      allow update: if request.resource.data.keys().hasOnly(['creadoEn', 'cantidadMiembros'])
         && request.resource.data.keys().hasAll(['creadoEn', 'cantidadMiembros'])
         && request.resource.data.creadoEn == resource.data.creadoEn
         && request.resource.data.cantidadMiembros is int
@@ -77,28 +179,30 @@ service cloud.firestore {
         && request.resource.data.cantidadMiembros <= 20
         && (
           (
-            request.resource.data.cantidadMiembros == resource.data.cantidadMiembros + 1
+            activeAccount()
+            && request.resource.data.cantidadMiembros == resource.data.cantidadMiembros + 1
             && existsAfter(memberPath(code, request.auth.uid))
             && !exists(memberPath(code, request.auth.uid))
           )
           ||
           (
-            request.resource.data.cantidadMiembros == resource.data.cantidadMiembros - 1
+            mayLeave()
+            && request.resource.data.cantidadMiembros == resource.data.cantidadMiembros - 1
             && !existsAfter(memberPath(code, request.auth.uid))
             && exists(memberPath(code, request.auth.uid))
           )
         );
-      allow delete: if signedInAnonymously()
+      allow delete: if mayLeave()
         && resource.data.cantidadMiembros == 1
         && exists(memberPath(code, request.auth.uid))
         && !existsAfter(memberPath(code, request.auth.uid));
 
       match /miembros/{uid} {
-        allow get: if signedInAnonymously()
+        allow get: if activeAccount()
           && (uid == request.auth.uid || isMember(code));
         allow list: if isMember(code);
 
-        allow create: if signedInAnonymously()
+        allow create: if activeAccount()
           && uid == request.auth.uid
           && validMember(request.resource.data)
           && existsAfter(groupPath(code))
@@ -112,14 +216,14 @@ service cloud.firestore {
               && getAfter(groupPath(code)).data.cantidadMiembros <= 20)
           );
 
-        allow update: if signedInAnonymously()
+        allow update: if activeAccount()
           && uid == request.auth.uid
           && validMember(request.resource.data)
           && exists(groupPath(code))
           && getAfter(groupPath(code)).data.cantidadMiembros
             == get(groupPath(code)).data.cantidadMiembros;
 
-        allow delete: if signedInAnonymously()
+        allow delete: if mayLeave()
           && uid == request.auth.uid
           && exists(groupPath(code))
           && (

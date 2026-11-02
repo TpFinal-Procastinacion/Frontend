@@ -18,6 +18,7 @@ data class RankingLocalState(
     val alias: String?,
     val groupCodes: Set<String>,
     val deletionPending: Boolean,
+    val ownerUid: String? = null,
 )
 
 class RankingLocalStore(
@@ -30,6 +31,7 @@ class RankingLocalStore(
             alias = preferences[AliasKey],
             groupCodes = preferences[GroupCodesKey].orEmpty(),
             deletionPending = preferences[DeletionPendingKey] ?: false,
+            ownerUid = preferences[OwnerUidKey],
         )
     }
 
@@ -37,6 +39,22 @@ class RankingLocalStore(
 
     suspend fun saveAlias(alias: String) {
         dataStore.edit { it[AliasKey] = alias }
+    }
+
+    /** Asocia la lista local de grupos a una cuenta; al cambiar de cuenta nunca se reutilizan grupos ajenos. */
+    suspend fun replaceGroups(ownerUid: String, codes: Set<String>) {
+        dataStore.edit {
+            it[OwnerUidKey] = ownerUid
+            it[GroupCodesKey] = codes
+        }
+    }
+
+    /** Cierre de sesión: no queda ninguna información de la cuenta anterior. */
+    suspend fun clearOwner() {
+        dataStore.edit {
+            it.remove(OwnerUidKey)
+            it.remove(GroupCodesKey)
+        }
     }
 
     suspend fun addGroup(code: String, maximumGroups: Int = 5) {
@@ -65,5 +83,6 @@ class RankingLocalStore(
         val AliasKey = stringPreferencesKey("alias")
         val GroupCodesKey = stringSetPreferencesKey("joined_group_codes")
         val DeletionPendingKey = booleanPreferencesKey("cloud_deletion_pending")
+        val OwnerUidKey = stringPreferencesKey("owner_uid")
     }
 }

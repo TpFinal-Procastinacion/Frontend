@@ -1,3 +1,17 @@
+<!--
+Sync Impact Report
+Version change: 2.0.0 -> 3.0.0 (MAJOR: XV changes required account data
+  and removes the Gmail-only restriction)
+Modified: XV.a/b (any valid email, date of birth instead of stored age),
+  XV.d (date of birth explicitly private), XV.e (age calculated at registration;
+  self-declaration for ages 13-17, no adult authorization).
+Added sections: none
+Removed sections: none
+Preserved: existing v2.0.0 amendments (IV, X, XV, technical restrictions).
+Follow-up: legal review before publication; no placeholders deferred.
+Temporary review report: remove before committing the constitution.
+-->
+
 # Launcher Anti-Adicción Constitution
 
 ## Core Principles
@@ -29,7 +43,8 @@ sinónimos ni variaciones entre las tres capas.
 La arquitectura se divide en capas estrictas:
 - **Dominio**: reglas de negocio (límites de uso, bloqueos, horarios, metas),
   sin dependencias de Android.
-- **Datos/Infraestructura**: Room, SharedPreferences/DataStore,
+- **Datos/Infraestructura**: Room, SharedPreferences/DataStore, Firebase
+  (solo cuenta y ranking, siempre detrás de interfaces de repositorio),
   UsageStatsManager, PackageManager, servicios del sistema.
 - **Presentación**: ViewModels que exponen `UiState` (LiveData) y reciben
   acciones de usuario.
@@ -74,11 +89,16 @@ denegado o revocado. Ninguna funcionalidad puede asumir que un permiso está
 concedido.
 
 ### X. Privacidad y Ética (NON-NEGOTIABLE)
-Los usuarios son menores de edad. Los datos de uso se procesan y almacenan
-solo en el dispositivo. No se envía información a servidores externos ni se
-incluyen SDKs de analítica o publicidad sin una especificación explícita y
-aprobada. No usar patrones oscuros ni mecánicas que fomenten el uso
-compulsivo. El tono de la interfaz debe acompañar, no culpar ni castigar.
+Los datos de uso detallado por app, los límites, los horarios y la
+configuración se procesan y almacenan solo en el dispositivo. Firebase se usa
+únicamente para (a) el ranking de AmigosScreen y (b) la cuenta del usuario
+(autenticación y perfil). Al ranking solo se envían los datos mínimos
+necesarios y nunca el detalle de uso por app. No se incluyen SDKs de analítica
+ni publicidad sin una especificación aprobada. Los datos online se tratan con
+especial cuidado por tratarse de menores de edad, y el usuario puede cerrar
+sesión y eliminar su cuenta y todos sus datos online desde AjustesScreen. No
+usar patrones oscuros ni mecánicas que fomenten el uso compulsivo. El tono de
+la interfaz debe acompañar, no culpar ni castigar.
 
 ### XI. Rendimiento del Launcher
 Un launcher es la pantalla de inicio, así que debe abrir al instante. La lista
@@ -102,6 +122,35 @@ No implementar código durante las fases de especificación, aclaración,
 checklist, planificación y generación de tareas. Solo crear o actualizar los
 documentos correspondientes en esas fases.
 
+### XV. Cuenta y Datos Personales (NON-NEGOTIABLE)
+- a) La cuenta se crea con exactamente estos datos: nombre, apellido, nombre
+  de usuario (username), género, país, fecha de nacimiento, correo electrónico
+  válido de cualquier proveedor y contraseña. La edad se calcula, no se pide
+  como dato adicional. No se piden ni almacenan otros datos personales sin
+  una especificación aprobada.
+- b) El inicio de sesión se hace con el correo electrónico y la contraseña.
+  La verificación de correo no es obligatoria para usar la cuenta en esta versión.
+- c) La contraseña y su confirmación se gestionan solo mediante Firebase
+  Authentication. La contraseña nunca se guarda en texto plano ni en
+  Firestore/Realtime Database, ni en el almacenamiento del dispositivo, ni en
+  logs. La confirmación de contraseña se valida solo en el dispositivo y nunca
+  se envía.
+- d) Hacia otros usuarios (amigos, ranking) solo es visible el username.
+  Nombre, apellido, género, país, fecha de nacimiento, edad calculada y correo
+  son privados y nunca se
+  muestran a otros usuarios.
+- e) Al registrarse, la edad calculada por años cumplidos a partir de la
+  fecha de nacimiento autodeclarada debe estar entre 13 y 17 años inclusive.
+  No se exige autorización adulta ni verificación documental para ese rango.
+  Cumplir 18 años después del registro no cancela la cuenta. Esta regla de
+  producto no sustituye la revisión legal previa a la publicación.
+- f) La cuenta es opcional para las funciones locales: abrir apps, uso,
+  límites, Modo Focus y calendario deben funcionar sin sesión. La cuenta solo
+  es necesaria para las funciones online (AmigosScreen).
+- g) La UI nunca accede a Firebase Authentication ni a Firestore. Ambos quedan
+  detrás de interfaces de repositorio (por ejemplo, un repositorio de
+  autenticación y uno de perfil).
+
 ## Flujo de Trabajo entre Roles
 
 El backend (lógica, datos, servicios del sistema) lo desarrolla una persona en
@@ -114,8 +163,10 @@ lados puede reimplementarse internamente sin romper al otro.
 ## Restricciones Técnicas
 
 - Plataforma: Android nativo, backend en Java.
-- Persistencia local únicamente (Room, SharedPreferences/DataStore); sin
-  backend remoto ni servidores externos.
+- Persistencia local (Room, SharedPreferences/DataStore) para todo el
+  producto. Excepción: Firebase (Authentication y Firestore) exclusivamente
+  para la cuenta y el ranking, bajo las condiciones de los Principios X y XV;
+  ningún otro servidor externo.
 - Prohibido incluir SDKs de analítica o publicidad sin especificación
   explícita y aprobada.
 - Todo valor visual (color, tipografía, espaciado, radio, elevación) debe
@@ -140,4 +191,4 @@ eliminaciones o redefiniciones incompatibles de principios, MINOR para
 agregar principios o secciones nuevas, PATCH para aclaraciones y correcciones
 de redacción que no cambian el significado.
 
-**Version**: 1.0.0 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-10-01
+**Version**: 3.0.0 | **Ratified**: 2026-10-01 | **Last Amended**: 2026-11-02

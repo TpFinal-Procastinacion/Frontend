@@ -222,10 +222,93 @@
     <string name="friends_create_invitation">Crear una invitación</string>
     <string name="friends_invitation_ready">Comparte este código con tus amigos</string>
     <string name="friends_share_invitation">Compartir invitación</string>
-    <string name="friends_alias_label">Alias (no uses tu nombre real)</string>
-    <string name="friends_save_alias">Guardar alias</string>
     <string name="friends_invalid_code">El código de invitación no es válido.</string>
-    <string name="friends_invalid_alias">El alias debe tener entre 2 y 20 caracteres.</string>
     <string name="friends_group_full">Este grupo ya tiene el máximo de 20 miembros.</string>
     <string name="friends_group_limit">Puedes unirte a un máximo de 5 grupos.</string>
+    <string name="friends_signed_out_title">Inicia sesión para ver a tus amigos</string>
+    <string name="friends_signed_out_body">El ranking de Amigos necesita una cuenta. El resto del launcher funciona igual sin ella.</string>
+    <string name="friends_signed_out_action">Iniciar sesión</string>
+
+    <string name="home_greeting_named">Hola, %1$s</string>
+
+    <string name="account_email_label">Correo electrónico</string>
+    <string name="account_password_label">Contraseña</string>
+    <string name="account_confirm_password_label">Confirmar contraseña</string>
+    <string name="account_show_password">Mostrar contraseña</string>
+    <string name="account_hide_password">Ocultar contraseña</string>
+    <string name="account_back">Volver</string>
+    <string name="account_offline_notice">Parece que no hay conexión. Puedes seguir usando el launcher y probar de nuevo más tarde.</string>
+    <string name="account_generic_error">Algo no salió bien. Inténtalo de nuevo.</string>
+
+    <string name="signin_eyebrow">Tu cuenta</string>
+    <string name="signin_title">Entra a tu cuenta</string>
+    <string name="signin_subtitle">La cuenta es opcional: solo la necesitas para el ranking de Amigos.</string>
+    <string name="signin_action">Iniciar sesión</string>
+    <string name="signin_loading">Entrando…</string>
+    <string name="signin_to_register">¿No tienes cuenta? Regístrate</string>
+    <string name="signin_forgot">Olvidé mi contraseña</string>
+    <string name="signin_continue_without">Continuar sin cuenta</string>
+    <string name="signin_error_credentials">No pudimos iniciar sesión con esos datos. Revisa tu correo y tu contraseña e inténtalo de nuevo.</string>
+    <string name="signin_error_rate_limited">Hiciste varios intentos seguidos. Espera un momento antes de volver a probar.</string>
+    <string name="signin_error_profile">Tu cuenta todavía no está lista. Inténtalo de nuevo más tarde.</string>
+    <string name="signin_error_deleting">Esta cuenta se está eliminando.</string>
+
+    <string name="register_eyebrow">Tu cuenta</string>
+    <string name="register_title">Crea tu cuenta</string>
+    <string name="register_subtitle">Solo te pedimos lo necesario. Tu nombre, apellido, país, fecha de nacimiento y correo son privados: tus amigos solo verán tu nombre de usuario.</string>
+    <string name="register_first_name">Nombre</string>
+    <string name="register_last_name">Apellido</string>
+    <string name="register_username">Nombre de usuario</string>
+    <string name="register_username_hint">De 3 a 20 caracteres: minúsculas, números, punto y guion bajo.</string>
+    <string name="register_username_available">Disponible</string>
+    <string name="register_username_checking">Comprobando…</string>
+    <string name="register_username_check">Comprobar disponibilidad</string>
+    <string name="register_gender">Género</string>
+    <string name="register_country">País</string>
+    <string name="register_birth_date">Fecha de nacimiento</string>
+    <string name="register_birth_date_hint">Formato AAAA-MM-DD</string>
+    <string name="register_action">Crear cuenta</string>
+    <string name="register_loading">Creando tu cuenta…</string>
+    <string name="register_to_signin">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="register_error_generic">No pudimos crear la cuenta con esos datos. Revisa la información e inténtalo de nuevo.</string>
+    <string name="gender_female">Femenino</string>
+    <string name="gender_male">Masculino</string>
+    <string name="gender_other">Otro</string>
+    <string name="gender_prefer_not_to_say">Prefiero no decir</string>
+
+    <string name="field_error_required">Completa este campo.</string>
+    <string name="field_error_email">Escribe un correo válido, por ejemplo nombre@correo.com.</string>
+    <string name="field_error_username_format">Usa de 3 a 20 caracteres: minúsculas, números, punto o guion bajo.</string>
+    <string name="field_error_username_taken">Ese nombre de usuario ya está en uso. Prueba con otro.</string>
+    <string name="field_error_password_weak">Usa al menos 8 caracteres, con letras y números.</string>
+    <string name="field_error_password_mismatch">Las contraseñas no coinciden.</string>
+    <string name="field_error_birth_invalid">Esa fecha no es válida.</string>
+    <string name="field_error_age_range">Esta app es para personas de 13 a 17 años.</string>
+
+    <string name="recover_title">Recupera tu acceso</string>
+    <string name="recover_subtitle">Escribe tu correo y, si corresponde a una cuenta, te enviaremos un enlace para elegir una nueva contraseña.</string>
+    <string name="recover_action">Enviar enlace</string>
+    <string name="recover_loading">Enviando…</string>
+    <string name="recover_sent">Si el correo está registrado, recibirás un enlace en unos minutos. Revisa también la carpeta de spam.</string>
+    <string name="recover_back">Volver a iniciar sesión</string>
+
+    <string name="account_section_title">Cuenta</string>
+    <string name="account_signed_out_body">No tienes sesión iniciada. Puedes usar todo el launcher sin cuenta; solo Amigos la necesita.</string>
+    <string name="account_sign_in">Iniciar sesión</string>
+    <string name="account_name_label">Nombre</string>
+    <string name="account_username_label">Usuario</string>
+    <string name="account_sign_out">Cerrar sesión</string>
+    <string name="account_delete">Eliminar cuenta</string>
+    <string name="account_delete_title">¿Eliminar tu cuenta?</string>
+    <string name="account_delete_explanation">Se eliminarán tu cuenta y todos tus datos online, incluida tu presencia en Amigos. Tus datos locales (uso, límites, horarios y configuración) se conservan. Esta acción no se puede deshacer.</string>
+    <string name="account_delete_password">Escribe tu contraseña para confirmar</string>
+    <string name="account_delete_confirm">Eliminar cuenta</string>
+    <string name="account_cancel">Cancelar</string>
+    <string name="account_working">Un momento…</string>
+    <string name="account_deleting">Estamos eliminando tu cuenta. Las funciones online están en pausa.</string>
+    <string name="account_delete_retry">Reintentar</string>
+    <string name="account_delete_reauth">Por seguridad, escribe de nuevo tu contraseña para terminar.</string>
+    <string name="account_error">No se pudo completar la acción. Inténtalo de nuevo.</string>
+    <string name="account_wrong_password">La contraseña no es correcta.</string>
+    <string name="account_session_revoked">Tu sesión se cerró. Puedes volver a iniciar sesión cuando quieras.</string>
 </resources>

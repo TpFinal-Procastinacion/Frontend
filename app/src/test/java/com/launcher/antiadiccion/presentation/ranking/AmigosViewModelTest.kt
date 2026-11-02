@@ -100,13 +100,21 @@ class AmigosViewModelTest {
     }
 
     @Test
-    fun joinAndAliasActionsUseValidatedDomainValues() {
+    fun joinActionUsesValidatedDomainValues() {
         viewModel.unirseConCodigo("antiadiccion://unirse/abcdefghjk")
-        viewModel.cambiarAlias(" Mia ")
         idleMainLooper()
 
         assertEquals("ABCDEFGHJK", repository.joinedCodes.single().value)
-        assertEquals("Mia", repository.selectedAlias?.value)
+    }
+
+    @Test
+    fun publishesSignedOutStateWithoutPublishingOrCrashing() {
+        repository.ranking.value = ResultadoRanking.SinSesion
+        repository.operationResult = com.launcher.antiadiccion.domain.ranking.ResultadoOperacion.SinSesion
+        viewModel.refrescar()
+        idleMainLooper()
+
+        assertTrue(viewModel.uiState.value is AmigosUiState.SinSesion)
     }
 
     private fun group(vararg profiles: PerfilAmigo) = GrupoAmigos(

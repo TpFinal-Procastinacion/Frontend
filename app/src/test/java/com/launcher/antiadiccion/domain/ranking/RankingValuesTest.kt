@@ -26,16 +26,6 @@ class RankingValuesTest {
     }
 
     @Test
-    fun `aliases are trimmed and limited to two through twenty characters`() {
-        assertEquals("Mia", Alias.desdeTexto(" Mia ").value)
-        assertThrows(IllegalArgumentException::class.java) { Alias.desdeTexto("A") }
-        assertThrows(IllegalArgumentException::class.java) {
-            Alias.desdeTexto("EsteAliasTieneMasDeVeinte")
-        }
-        assertThrows(IllegalArgumentException::class.java) { Alias.desdeTexto("Ab\nCd") }
-    }
-
-    @Test
     fun `aggregates reject negative values and ranking has exactly three metrics`() {
         assertThrows(IllegalArgumentException::class.java) {
             AgregadosMiembro(tiempoUsoMs = -1, tareasCompletadas = 0, rachaDias = 0)

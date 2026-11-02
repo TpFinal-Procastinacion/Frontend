@@ -2,7 +2,6 @@ package com.launcher.antiadiccion.data.ranking
 
 import com.launcher.antiadiccion.domain.ranking.AgregadosMiembro
 import com.launcher.antiadiccion.domain.ranking.AgregadosRankingSource
-import com.launcher.antiadiccion.domain.ranking.Alias
 import com.launcher.antiadiccion.domain.ranking.CodigoGrupo
 import com.launcher.antiadiccion.domain.ranking.RankingRepository
 import com.launcher.antiadiccion.domain.ranking.ResultadoOperacion
@@ -16,7 +15,6 @@ class FakeRankingRepository : RankingRepository {
     var operationResult: ResultadoOperacion = ResultadoOperacion.Exito
     var createdCode = CodigoGrupo.desdeTextoOLink("ABCDEFGHJK")
     val joinedCodes = mutableListOf<CodigoGrupo>()
-    var selectedAlias: Alias? = null
     var onDelete: suspend () -> Unit = {}
 
     override fun observarClasificacion(): Flow<ResultadoRanking> = ranking
@@ -27,10 +25,6 @@ class FakeRankingRepository : RankingRepository {
         return operationResult
     }
     override suspend fun salir(codigo: CodigoGrupo) = operationResult
-    override suspend fun cambiarAlias(alias: Alias): ResultadoOperacion {
-        if (operationResult == ResultadoOperacion.Exito) selectedAlias = alias
-        return operationResult
-    }
     override suspend fun borrarDatosEnNube(): ResultadoOperacion {
         onDelete()
         return operationResult

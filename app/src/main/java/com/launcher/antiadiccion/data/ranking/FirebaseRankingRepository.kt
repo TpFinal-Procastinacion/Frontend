@@ -7,9 +7,10 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.launcher.antiadiccion.domain.ranking.AgregadosMiembro
 import com.launcher.antiadiccion.domain.ranking.AgregadosRankingSource
-import com.launcher.antiadiccion.domain.ranking.Alias
 import com.launcher.antiadiccion.domain.ranking.CodigoGrupo
 import com.launcher.antiadiccion.domain.ranking.GrupoAmigos
+import com.launcher.antiadiccion.domain.ranking.IdentidadRanking
+import com.launcher.antiadiccion.domain.ranking.IdentidadRankingSource
 import com.launcher.antiadiccion.domain.ranking.PerfilAmigo
 import com.launcher.antiadiccion.domain.ranking.RankingRepository
 import com.launcher.antiadiccion.domain.ranking.ResultadoOperacion
@@ -30,6 +31,7 @@ import kotlinx.coroutines.tasks.await
 
 class FirebaseRankingRepository(
     private val services: FirebaseRankingServices,
+    private val identitySource: IdentidadRankingSource,
     private val localStore: RankingLocalStore,
     private val connectivity: ConnectivityMonitor,
     private val aggregateSources: List<AgregadosRankingSource>,
@@ -38,6 +40,21 @@ class FirebaseRankingRepository(
     private val database get() = services.firestore()
 
     override fun observarClasificacion(): Flow<ResultadoRanking> =
+        identitySource.identidad.distinctUntilChanged().flatMapLatest { identity ->
+            if (identity == null) {
+                flow {
+                    localStore.clearOwner()
+                    emit(ResultadoRanking.SinSesion)
+                }
+            } else {
+                flow {
+                    ensureLocalOwner(identity)
+                    emitAll(rankingFor(identity))
+                }
+            }
+        }
+
+    private fun rankingFor(identity: IdentidadRanking): Flow<ResultadoRanking> =
         combine(
             localStore.state.map { it.groupCodes }.distinctUntilChanged(),
             connectivity.connected,
@@ -48,9 +65,8 @@ class FirebaseRankingRepository(
                     groupCodes.isEmpty() -> flowOf(ResultadoRanking.Vacio)
                     else -> flow {
                         try {
-                            val currentUser = services.ensureAnonymousUser()
                             val groupFlows = groupCodes.map { code -> observeGroup(code) }
-                            emitAllGroupResults(groupFlows, currentUser.uid)
+                            emitAllGroupResults(groupFlows, identity.uid)
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (failure: FirebaseException) {
@@ -62,18 +78,55 @@ class FirebaseRankingRepository(
                 }
             }
 
+    /**
+     * La lista local de grupos es una caché de las membresías de UNA cuenta. Al cambiar de cuenta se
+     * reconstruye desde el servidor para no publicar nunca membresías de otra identidad.
+     */
+    private suspend fun ensureLocalOwner(identity: IdentidadRanking) {
+        val local = localStore.snapshot()
+        if (local.ownerUid == identity.uid) return
+        val foreignCache = local.ownerUid != null
+        if (!connectivity.isConnected()) {
+            if (foreignCache || local.groupCodes.isEmpty()) {
+                localStore.replaceGroups(identity.uid, emptySet())
+            }
+            return
+        }
+        try {
+            val verified = database.collectionGroup(MEMBERS_COLLECTION)
+                .whereEqualTo("uid", identity.uid)
+                .get()
+                .await()
+                .documents
+                .mapNotNull { it.reference.parent.parent?.id }
+                .toMutableSet()
+            if (!foreignCache) {
+                // Grupos de la versión anónima: se conservan solo si la cuenta ya es miembro.
+                for (code in local.groupCodes) {
+                    val own = database.document("grupos/$code/miembros/${identity.uid}").get().await()
+                    if (own.exists()) verified += code
+                }
+            }
+            localStore.replaceGroups(identity.uid, verified)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: FirebaseException) {
+            if (foreignCache) localStore.replaceGroups(identity.uid, emptySet())
+        }
+    }
+
     override suspend fun publicarAgregados(fecha: LocalDate): ResultadoOperacion {
+        val user = identitySource.actual() ?: return ResultadoOperacion.SinSesion
         if (!connectivity.isConnected()) return ResultadoOperacion.SinConexion
         return try {
-            val user = services.ensureAnonymousUser()
+            ensureLocalOwner(user)
             val local = localStore.snapshot()
-            val alias = local.alias ?: defaultAlias(user.uid).also { localStore.saveAlias(it) }
             val aggregates = aggregateSources.fold(AgregadosMiembro.NoDisponibles) { current, source ->
                 current.merge(source.leerAgregadosDelDia(fecha))
             }
             for (groupCode in local.groupCodes) {
                 database.document("grupos/$groupCode/miembros/${user.uid}")
-                    .set(memberData(alias, aggregates, fecha), SetOptions.merge())
+                    .set(memberData(user, aggregates, fecha), SetOptions.merge())
                     .await()
             }
             ResultadoOperacion.Exito
@@ -89,13 +142,13 @@ class FirebaseRankingRepository(
     }
 
     override suspend fun crearGrupo(): CodigoGrupo {
+        val user = identitySource.actual() ?: throw SinSesionException()
         check(connectivity.isConnected()) { "No hay conexión a internet." }
-        val user = services.ensureAnonymousUser()
+        ensureLocalOwner(user)
         val current = localStore.snapshot()
         require(current.groupCodes.size < MAX_GROUPS_PER_USER) {
             "No se pueden unir más de $MAX_GROUPS_PER_USER grupos."
         }
-        val alias = current.alias ?: defaultAlias(user.uid).also { localStore.saveAlias(it) }
         val aggregate = aggregatesForToday()
         for (attempt in 0 until MAX_CODE_COLLISION_ATTEMPTS) {
             val code = CodigoGrupo.generar()
@@ -112,7 +165,7 @@ class FirebaseRankingRepository(
                             "cantidadMiembros" to 1,
                         ),
                     )
-                    transaction.set(member, memberData(alias, aggregate, todayProvider()))
+                    transaction.set(member, memberData(user, aggregate, todayProvider()))
                 }.await()
                 localStore.addGroup(code.value)
                 return code
@@ -128,15 +181,15 @@ class FirebaseRankingRepository(
     }
 
     override suspend fun unirse(codigo: CodigoGrupo): ResultadoOperacion {
+        val user = identitySource.actual() ?: return ResultadoOperacion.SinSesion
         if (!connectivity.isConnected()) return ResultadoOperacion.SinConexion
         return try {
-            val user = services.ensureAnonymousUser()
+            ensureLocalOwner(user)
             val local = localStore.snapshot()
             if (codigo.value in local.groupCodes) return ResultadoOperacion.Exito
             if (local.groupCodes.size >= MAX_GROUPS_PER_USER) return ResultadoOperacion.LimiteGrupos
             val group = database.document("grupos/${codigo.value}")
             val member = group.collection(MEMBERS_COLLECTION).document(user.uid)
-            val alias = local.alias ?: defaultAlias(user.uid).also { localStore.saveAlias(it) }
             val aggregates = aggregatesForToday()
             database.runTransaction { transaction ->
                 val groupSnapshot = transaction.get(group)
@@ -150,7 +203,7 @@ class FirebaseRankingRepository(
                 if (!memberSnapshot.exists()) {
                     transaction.update(group, "cantidadMiembros", currentCount + 1)
                 }
-                transaction.set(member, memberData(alias, aggregates, todayProvider()))
+                transaction.set(member, memberData(user, aggregates, todayProvider()))
             }.await()
             localStore.addGroup(codigo.value)
             ResultadoOperacion.Exito
@@ -171,9 +224,10 @@ class FirebaseRankingRepository(
     }
 
     override suspend fun salir(codigo: CodigoGrupo): ResultadoOperacion {
+        val user = identitySource.actual() ?: return ResultadoOperacion.SinSesion
         if (!connectivity.isConnected()) return ResultadoOperacion.SinConexion
         return try {
-            val user = services.ensureAnonymousUser()
+            ensureLocalOwner(user)
             removeMemberFromGroup(codigo, user.uid)
             localStore.removeGroup(codigo.value)
             ResultadoOperacion.Exito
@@ -188,17 +242,19 @@ class FirebaseRankingRepository(
         }
     }
 
-    override suspend fun cambiarAlias(alias: Alias): ResultadoOperacion {
+    /** Borra las membresías de grupos; la identidad de una cuenta registrada nunca se elimina aquí. */
+    override suspend fun borrarDatosEnNube(): ResultadoOperacion {
         if (!connectivity.isConnected()) return ResultadoOperacion.SinConexion
         return try {
-            val user = services.ensureAnonymousUser()
-            localStore.saveAlias(alias.value)
-            val aggregates = aggregatesForToday()
-            for (code in localStore.snapshot().groupCodes) {
-                database.document("grupos/$code/miembros/${user.uid}")
-                    .set(memberData(alias.value, aggregates, todayProvider()), SetOptions.merge())
-                    .await()
+            localStore.markDeletionPending()
+            val user = services.currentUser()
+            if (user != null) {
+                for (code in localStore.snapshot().groupCodes) {
+                    removeMemberFromGroup(CodigoGrupo.desdeTextoOLink(code), user.uid)
+                }
+                if (user.isAnonymous) user.delete().await()
             }
+            localStore.clearAfterRemoteDeletion()
             ResultadoOperacion.Exito
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -211,16 +267,23 @@ class FirebaseRankingRepository(
         }
     }
 
-    override suspend fun borrarDatosEnNube(): ResultadoOperacion {
+    /**
+     * Elimina todas las membresías del UID, incluidas las creadas desde otros teléfonos, consultando
+     * por propietario y no solo por los grupos guardados localmente. Es idempotente.
+     */
+    suspend fun eliminarMembresiasDe(uid: String): ResultadoOperacion {
         if (!connectivity.isConnected()) return ResultadoOperacion.SinConexion
         return try {
-            localStore.markDeletionPending()
-            val user = services.currentUser()
-            if (user != null) {
-                for (code in localStore.snapshot().groupCodes) {
-                    removeMemberFromGroup(CodigoGrupo.desdeTextoOLink(code), user.uid)
-                }
-                user.delete().await()
+            val remote = database.collectionGroup(MEMBERS_COLLECTION)
+                .whereEqualTo("uid", uid)
+                .get()
+                .await()
+            val codes = remote.documents
+                .mapNotNull { it.reference.parent.parent?.id }
+                .toMutableSet()
+            codes += localStore.snapshot().groupCodes
+            for (code in codes) {
+                removeMemberFromGroup(CodigoGrupo.desdeTextoOLink(code), uid)
             }
             localStore.clearAfterRemoteDeletion()
             ResultadoOperacion.Exito
@@ -230,7 +293,7 @@ class FirebaseRankingRepository(
             ResultadoOperacion.Error(failure)
         } catch (failure: IllegalStateException) {
             ResultadoOperacion.Error(failure)
-        } catch (failure: java.io.IOException) {
+        } catch (failure: IllegalArgumentException) {
             ResultadoOperacion.Error(failure)
         }
     }
@@ -330,11 +393,12 @@ class FirebaseRankingRepository(
         }
 
     private fun memberData(
-        alias: String,
+        identity: IdentidadRanking,
         aggregates: AgregadosMiembro,
         date: LocalDate,
     ): Map<String, Any?> = mapOf(
-        "alias" to alias,
+        "uid" to identity.uid,
+        "alias" to identity.username,
         "tiempoUsoMs" to aggregates.tiempoUsoMs,
         "tareasCompletadas" to aggregates.tareasCompletadas,
         "rachaDias" to aggregates.rachaDias,
@@ -343,8 +407,7 @@ class FirebaseRankingRepository(
         "expiraEn" to Date(System.currentTimeMillis() + MEMBER_TTL_MILLIS),
     )
 
-    private fun defaultAlias(uid: String) = "Amigo-${uid.takeLast(4)}"
-
+    private class SinSesionException : IllegalStateException("Se requiere una cuenta con sesión.")
     private class GroupCodeCollision : RuntimeException()
     private class InvalidGroupCode : RuntimeException()
     private class GroupIsFull : RuntimeException()

@@ -14,6 +14,7 @@ sealed interface HomeUiState {
         val apps: List<AppShortcut>,
         val isDefaultLauncher: Boolean,
         val selectedDestination: AppDestination,
+        val nombreCuenta: String? = null,
     ) : HomeUiState
 
     data object Empty : HomeUiState

@@ -47,12 +47,11 @@ fun AmigosScreen(
     onSelectMetric: (MetricaRanking) -> Unit,
     onGenerateInvitation: () -> Unit,
     onJoinWithCode: (String) -> Unit,
-    onChangeAlias: (String) -> Unit,
     onShareInvitation: (String) -> Unit,
+    onOpenSignIn: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var groupCode by remember { mutableStateOf("") }
-    var alias by remember { mutableStateOf("") }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -81,6 +80,21 @@ fun AmigosScreen(
                 CircularProgressIndicator()
                 Text(stringResource(R.string.friends_loading))
             }
+            AmigosUiState.SinSesion -> {
+                LauncherCard {
+                    Text(
+                        stringResource(R.string.friends_signed_out_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(stringResource(R.string.friends_signed_out_body))
+                    Button(
+                        onClick = onOpenSignIn,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.friends_signed_out_action))
+                    }
+                }
+            }
             is AmigosUiState.SinConexion -> {
                 Text(stringResource(R.string.friends_offline))
                 TextButton(onClick = onRetry) {
@@ -89,11 +103,8 @@ fun AmigosScreen(
                 InvitationForm(
                     groupCode = groupCode,
                     onGroupCodeChange = { groupCode = it },
-                    alias = alias,
-                    onAliasChange = { alias = it },
                     onJoin = { onJoinWithCode(groupCode) },
                     onCreate = onGenerateInvitation,
-                    onSaveAlias = { onChangeAlias(alias) },
                 )
                 InvitationCode(state.codigoInvitacion, onShareInvitation)
             }
@@ -108,11 +119,8 @@ fun AmigosScreen(
                 InvitationForm(
                     groupCode = groupCode,
                     onGroupCodeChange = { groupCode = it },
-                    alias = alias,
-                    onAliasChange = { alias = it },
                     onJoin = { onJoinWithCode(groupCode) },
                     onCreate = onGenerateInvitation,
-                    onSaveAlias = { onChangeAlias(alias) },
                 )
                 InvitationCode(state.codigoInvitacion, onShareInvitation)
             }
@@ -122,11 +130,8 @@ fun AmigosScreen(
                 InvitationForm(
                     groupCode = groupCode,
                     onGroupCodeChange = { groupCode = it },
-                    alias = alias,
-                    onAliasChange = { alias = it },
                     onJoin = { onJoinWithCode(groupCode) },
                     onCreate = onGenerateInvitation,
-                    onSaveAlias = { onChangeAlias(alias) },
                 )
                 InvitationCode(state.codigoInvitacion, onShareInvitation)
             }
@@ -168,11 +173,8 @@ fun AmigosScreen(
                 InvitationForm(
                     groupCode = groupCode,
                     onGroupCodeChange = { groupCode = it },
-                    alias = alias,
-                    onAliasChange = { alias = it },
                     onJoin = { onJoinWithCode(groupCode) },
                     onCreate = onGenerateInvitation,
-                    onSaveAlias = { onChangeAlias(alias) },
                 )
             }
         }
@@ -183,11 +185,8 @@ fun AmigosScreen(
 private fun InvitationForm(
     groupCode: String,
     onGroupCodeChange: (String) -> Unit,
-    alias: String,
-    onAliasChange: (String) -> Unit,
     onJoin: () -> Unit,
     onCreate: () -> Unit,
-    onSaveAlias: () -> Unit,
 ) {
     LauncherCard {
         Column(
@@ -206,20 +205,6 @@ private fun InvitationForm(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.friends_join))
-            }
-            OutlinedTextField(
-                value = alias,
-                onValueChange = onAliasChange,
-                label = { Text(stringResource(R.string.friends_alias_label)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-            TextButton(
-                onClick = onSaveAlias,
-                enabled = alias.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.friends_save_alias))
             }
             Button(
                 onClick = onCreate,
@@ -281,7 +266,6 @@ private fun RankingEntry(entry: EntradaRanking) {
 private fun Notice(notice: AmigosAviso) {
     val resource = when (notice) {
         AmigosAviso.INVALID_GROUP_CODE -> R.string.friends_invalid_code
-        AmigosAviso.INVALID_ALIAS -> R.string.friends_invalid_alias
         AmigosAviso.GROUP_FULL -> R.string.friends_group_full
         AmigosAviso.GROUP_LIMIT -> R.string.friends_group_limit
         AmigosAviso.NETWORK_ERROR -> R.string.friends_offline

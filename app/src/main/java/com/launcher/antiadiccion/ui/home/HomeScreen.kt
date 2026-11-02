@@ -99,7 +99,9 @@ fun HomeScreen(
             modifier = modifier,
         )
         is HomeUiState.Data -> HomeContent(
-            greeting = state.greeting ?: stringResource(R.string.home_greeting_neutral),
+            greeting = state.nombreCuenta?.let { stringResource(R.string.home_greeting_named, it) }
+                ?: state.greeting
+                ?: stringResource(R.string.home_greeting_neutral),
             alerts = state.alerts,
             socialApps = state.socialApps,
             apps = state.apps,

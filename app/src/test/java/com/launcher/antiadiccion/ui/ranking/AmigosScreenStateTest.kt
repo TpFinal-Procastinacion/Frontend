@@ -39,12 +39,16 @@ class AmigosScreenStateTest {
                     onSelectMetric = {},
                     onGenerateInvitation = {},
                     onJoinWithCode = {},
-                    onChangeAlias = {},
                     onShareInvitation = {},
                 )
             }
         }
         composeRule.onNodeWithText("Cargando la clasificación…").assertIsDisplayed()
+
+        composeRule.runOnUiThread {
+            state = AmigosUiState.SinSesion
+        }
+        composeRule.onNodeWithText("Inicia sesión para ver a tus amigos").assertIsDisplayed()
 
         composeRule.runOnUiThread {
             state = AmigosUiState.Vacio(null, null)
@@ -103,7 +107,6 @@ class AmigosScreenStateTest {
                     onSelectMetric = {},
                     onGenerateInvitation = {},
                     onJoinWithCode = {},
-                    onChangeAlias = {},
                     onShareInvitation = {},
                 )
             }

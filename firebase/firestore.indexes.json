@@ -3,6 +3,13 @@
   "fieldOverrides": [
     {
       "collectionGroup": "miembros",
+      "fieldPath": "uid",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
+      "collectionGroup": "miembros",
       "fieldPath": "expiraEn",
       "ttl": true,
       "indexes": []

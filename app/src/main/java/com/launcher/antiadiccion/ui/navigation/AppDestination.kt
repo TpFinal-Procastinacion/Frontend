@@ -11,4 +11,7 @@ enum class AppDestination(val labelResId: Int, val isBottomNavigationItem: Boole
     Calendario(R.string.destination_calendar, isBottomNavigationItem = false),
     Permisos(R.string.permissions_title, isBottomNavigationItem = false),
     LimiteAlcanzado(R.string.limit_title, isBottomNavigationItem = false),
+    InicioSesion(R.string.signin_title, isBottomNavigationItem = false),
+    Registro(R.string.register_title, isBottomNavigationItem = false),
+    RecuperarContrasena(R.string.recover_title, isBottomNavigationItem = false),
 }

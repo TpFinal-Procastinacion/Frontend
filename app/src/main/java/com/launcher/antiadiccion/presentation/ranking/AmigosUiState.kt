@@ -6,7 +6,6 @@ import com.launcher.antiadiccion.domain.ranking.RecompensaDia
 
 enum class AmigosAviso {
     INVALID_GROUP_CODE,
-    INVALID_ALIAS,
     GROUP_FULL,
     GROUP_LIMIT,
     NETWORK_ERROR,
@@ -15,6 +14,8 @@ enum class AmigosAviso {
 
 sealed interface AmigosUiState {
     data object Cargando : AmigosUiState
+
+    data object SinSesion : AmigosUiState
 
     data class ConDatos(
         val metricaSeleccionada: MetricaRanking,

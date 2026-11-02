@@ -17,6 +17,21 @@ import androidx.room.Room
 import com.launcher.antiadiccion.data.calendar.AndroidCalendarioRepository
 import com.launcher.antiadiccion.data.calendar.CalendarCompletionDatabase
 import com.launcher.antiadiccion.data.calendar.CalendarioRepository
+import com.launcher.antiadiccion.data.account.AccountOfferStore
+import com.launcher.antiadiccion.data.account.CoordinatorIdentidadSource
+import com.launcher.antiadiccion.data.account.DataStoreOperationProgressStore
+import com.launcher.antiadiccion.data.account.DefaultAccountCoordinator
+import com.launcher.antiadiccion.data.account.FirebaseAuthRepository
+import com.launcher.antiadiccion.data.account.FirebaseRankingAccountCleanup
+import com.launcher.antiadiccion.data.account.FirestorePerfilRepository
+import com.launcher.antiadiccion.domain.account.AccountCoordinator
+import com.launcher.antiadiccion.presentation.account.AccountSessionObserver
+import com.launcher.antiadiccion.presentation.account.AccountViewModels
+import com.launcher.antiadiccion.presentation.account.CuentaViewModel
+import com.launcher.antiadiccion.presentation.account.InicioSesionViewModel
+import com.launcher.antiadiccion.presentation.account.RecuperarContrasenaViewModel
+import com.launcher.antiadiccion.presentation.account.RegistroViewModel
+import kotlinx.coroutines.flow.first
 import com.launcher.antiadiccion.data.ranking.CalendarRankingSource
 import com.launcher.antiadiccion.data.ranking.ConnectivityMonitor
 import com.launcher.antiadiccion.data.ranking.FirebaseRankingRepository
@@ -76,9 +91,20 @@ class MainActivity : ComponentActivity() {
     private val rankingLocalStore by lazy { RankingLocalStore(applicationContext) }
     private val connectivityMonitor by lazy { ConnectivityMonitor(applicationContext) }
     private val firebaseRankingServices by lazy { FirebaseRankingServices(applicationContext) }
+    private val accountOfferStore by lazy { AccountOfferStore(applicationContext) }
+    private val accountCoordinator: AccountCoordinator by lazy {
+        DefaultAccountCoordinator(
+            FirebaseAuthRepository { firebaseRankingServices.auth() },
+            FirestorePerfilRepository { firebaseRankingServices.firestore() },
+            FirebaseRankingAccountCleanup(rankingRepository),
+            DataStoreOperationProgressStore(applicationContext),
+        )
+    }
+    private val accountSessionObserver by lazy { AccountSessionObserver(accountCoordinator) }
     private val rankingRepository by lazy {
         FirebaseRankingRepository(
             services = firebaseRankingServices,
+            identitySource = CoordinatorIdentidadSource { accountCoordinator },
             localStore = rankingLocalStore,
             connectivity = connectivityMonitor,
             aggregateSources = listOf(
@@ -141,6 +167,7 @@ class MainActivity : ComponentActivity() {
                     return HomeViewModel(
                         appCatalogRepository = AndroidAppCatalogRepository(applicationContext),
                         defaultLauncherManager = DefaultLauncherManager(applicationContext),
+                        sessionObserver = accountSessionObserver,
                     ) as T
                 }
                 error("Unsupported ViewModel: ${modelClass.name}")
@@ -238,6 +265,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val inicioSesionViewModel: InicioSesionViewModel by viewModels {
+        accountFactory { InicioSesionViewModel(accountCoordinator) }
+    }
+    private val registroViewModel: RegistroViewModel by viewModels {
+        accountFactory { RegistroViewModel(accountCoordinator) }
+    }
+    private val recuperarContrasenaViewModel: RecuperarContrasenaViewModel by viewModels {
+        accountFactory { RecuperarContrasenaViewModel(accountCoordinator) }
+    }
+    private val cuentaViewModel: CuentaViewModel by viewModels {
+        accountFactory { CuentaViewModel(accountCoordinator) }
+    }
+
+    private fun <T : ViewModel> accountFactory(create: () -> T) = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <V : ViewModel> create(modelClass: Class<V>): V = create() as V
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         permissionsViewModel.grantAction.observe(this) { action ->
@@ -253,6 +298,7 @@ class MainActivity : ComponentActivity() {
         }
         abrirPantallaDeLimite(intent)
         abrirInvitacion(intent)
+        ofrecerCuentaLaPrimeraVez()
         setContent {
             val settingsState by settingsViewModel.uiState.observeAsState(AjustesUiState.Loading)
             val darkTheme = (settingsState as? AjustesUiState.Data)
@@ -271,7 +317,26 @@ class MainActivity : ComponentActivity() {
                     onRequestDefaultLauncher = {
                         homeViewModel.crearIntentLauncherPredeterminado()?.let(homeRoleRequest::launch)
                     },
+                    account = AccountViewModels(
+                        inicioSesion = inicioSesionViewModel,
+                        registro = registroViewModel,
+                        recuperar = recuperarContrasenaViewModel,
+                        cuenta = cuentaViewModel,
+                        sesion = accountSessionObserver,
+                    ),
                 )
+            }
+        }
+    }
+
+    /** FR-015: la oferta de cuenta aparece una sola vez; "Continuar sin cuenta" siempre está disponible. */
+    private fun ofrecerCuentaLaPrimeraVez() {
+        lifecycleScope.launch {
+            if (accountOfferStore.mostrada.first()) return@launch
+            if (intent?.action == ACTION_LIMIT_REACHED || intent?.action == Intent.ACTION_VIEW) return@launch
+            accountOfferStore.marcarMostrada()
+            if (homeViewModel.selectedDestination.value == AppDestination.Home) {
+                homeViewModel.navegar(AppDestination.InicioSesion)
             }
         }
     }
@@ -281,6 +346,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (connectivityMonitor.isConnected()) {
                 rankingCloudEraser.retryPending()
+                accountCoordinator.resumeOperation()
             }
         }
     }

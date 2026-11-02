@@ -1,7 +1,6 @@
 package com.launcher.antiadiccion.domain.ranking
 
 import java.security.SecureRandom
-import java.text.Normalizer
 import java.util.Locale
 
 enum class MetricaRanking(val ordenarAscendente: Boolean) {
@@ -31,19 +30,6 @@ value class CodigoGrupo private constructor(val value: String) {
         }
 
         private const val LENGTH = 10
-    }
-}
-
-@JvmInline
-value class Alias private constructor(val value: String) {
-    companion object {
-        fun desdeTexto(input: String): Alias {
-            val normalized = Normalizer.normalize(input.trim(), Normalizer.Form.NFC)
-            require(normalized.length in 2..20 && normalized.none(Char::isISOControl)) {
-                "El alias debe tener entre 2 y 20 caracteres sin caracteres de control."
-            }
-            return Alias(normalized)
-        }
     }
 }
 
