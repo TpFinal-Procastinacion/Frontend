@@ -141,6 +141,8 @@ public final class DefaultAccountCoordinator implements AccountCoordinator {
         String uid = identity.result.uid();
         return perfiles.createProfileAndReserve(uid, draft).thenCompose(created -> {
             if (created.isSuccess()) {
+                // Enlazar una identidad existente no dispara AuthStateListener: se reevalúa la sesión.
+                onAuthSession(auth.currentSession());
                 return done(created);
             }
             if (identity.linked) {

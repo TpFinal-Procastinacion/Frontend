@@ -23,6 +23,8 @@ class FakeAuthRepository : AuthRepository {
     var session: AuthSession = AuthSession.NONE
     var createResult: AuthResult = AuthResult.success("uid-1")
     var linkResult: AuthResult = AuthResult.failure(AccountError.UNEXPECTED)
+    /** El SDK real no notifica AuthStateListener al enlazar una identidad anónima. */
+    var emitOnLink = true
     var signInResult: AuthResult = AuthResult.success("uid-1")
     var resetResult: OperationResult = OperationResult.SUCCESS
     var reauthResult: OperationResult = OperationResult.SUCCESS
@@ -53,7 +55,10 @@ class FakeAuthRepository : AuthRepository {
 
     override fun linkLegacyIdentity(email: String, password: Secret): CompletionStage<AuthResult> {
         calls += "link"
-        if (linkResult.isSuccess) emit(AuthSession(linkResult.uid(), false, false))
+        if (linkResult.isSuccess) {
+            session = AuthSession(linkResult.uid(), false, false)
+            if (emitOnLink) emit(session)
+        }
         return done(linkResult)
     }
 

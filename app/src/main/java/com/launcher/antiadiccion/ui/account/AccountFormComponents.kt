@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,10 +76,18 @@ fun AccountTextField(
         ),
         trailingIcon = if (password && onTogglePasswordVisibility != null) {
             {
-                TextButton(onClick = onTogglePasswordVisibility, enabled = enabled) {
+                val fullDescription = stringResource(
+                    if (passwordVisible) R.string.account_hide_password else R.string.account_show_password,
+                )
+                TextButton(
+                    onClick = onTogglePasswordVisibility,
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = fullDescription },
+                ) {
+                    // Texto corto para no quitarle ancho a la etiqueta con fuentes grandes.
                     Text(
                         stringResource(
-                            if (passwordVisible) R.string.account_hide_password else R.string.account_show_password,
+                            if (passwordVisible) R.string.account_hide_password_short else R.string.account_show_password_short,
                         ),
                     )
                 }

@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -93,8 +94,8 @@ class InicioSesionScreenIntegrationTest {
         app.show()
         app.navigate(AppDestination.InicioSesion)
 
-        composeRule.onNodeWithText("Mostrar contraseña").performScrollTo().performClick()
-        composeRule.onNodeWithText("Ocultar contraseña").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Mostrar contraseña").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Ocultar contraseña").assertIsDisplayed()
         composeRule.onNodeWithText("¿No tienes cuenta? Regístrate").performScrollTo().performClick()
         composeRule.onNodeWithText("Crea tu cuenta").assertIsDisplayed()
         composeRule.onNodeWithText("¿Ya tienes cuenta? Inicia sesión").performScrollTo().performClick()

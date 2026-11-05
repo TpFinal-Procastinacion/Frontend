@@ -236,6 +236,8 @@
     <string name="account_confirm_password_label">Confirmar contraseña</string>
     <string name="account_show_password">Mostrar contraseña</string>
     <string name="account_hide_password">Ocultar contraseña</string>
+    <string name="account_show_password_short">Mostrar</string>
+    <string name="account_hide_password_short">Ocultar</string>
     <string name="account_back">Volver</string>
     <string name="account_offline_notice">Parece que no hay conexión. Puedes seguir usando el launcher y probar de nuevo más tarde.</string>
     <string name="account_generic_error">Algo no salió bien. Inténtalo de nuevo.</string>

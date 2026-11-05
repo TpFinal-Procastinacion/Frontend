@@ -23,7 +23,7 @@ import org.junit.Assume.assumeTrue
  * Conecta la app a los emuladores de Firebase del equipo anfitrión (10.0.2.2). Si no están
  * levantados (`npm run test:emulator` con proyecto `demo-antiadiccion`) las pruebas se omiten.
  */
-class FirebaseEmulatorSupport {
+class FirebaseEmulatorSupport(clear: Boolean = true) {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val services: FirebaseRankingServices
 
@@ -32,8 +32,16 @@ class FirebaseEmulatorSupport {
         assumeTrue("Emulador de Firestore no disponible en 10.0.2.2:8080", reachable(8080))
         System.setProperty(FirebaseRankingServices.EMULATOR_PROPERTY, "true")
         services = FirebaseRankingServices(context)
-        clearEmulators()
+        if (clear) clearEmulators()
     }
+
+    fun authRepository() = FirebaseAuthRepository { services.auth() }
+
+    /** Deja una sesión anónima como la que creaba la versión 005 y devuelve su UID. */
+    fun signInLegacyAnonymously(): String =
+        com.google.android.gms.tasks.Tasks.await(
+            services.auth().signInAnonymously(), 30, TimeUnit.SECONDS,
+        ).user!!.uid
 
     /** Un «cliente» nuevo: comparte Auth y Firestore del proceso, como tras reiniciar la app. */
     fun newCoordinator() = DefaultAccountCoordinator(
@@ -63,8 +71,8 @@ class FirebaseEmulatorSupport {
         )) {
             (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "DELETE"
-                connectTimeout = 15_000
-                readTimeout = 15_000
+                connectTimeout = 3_000
+                readTimeout = 3_000
             }.also { it.responseCode; it.disconnect() }
         }
     }

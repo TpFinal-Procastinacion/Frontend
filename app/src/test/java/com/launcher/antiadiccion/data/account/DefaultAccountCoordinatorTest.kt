@@ -64,6 +64,19 @@ class DefaultAccountCoordinatorTest {
     }
 
     @Test
+    fun linkingALegacyIdentityBecomesActiveEvenWithoutAnAuthStateNotification() {
+        auth.session = AuthSession("anon-1", true, false)
+        auth.linkResult = AuthResult.success("anon-1")
+        auth.emitOnLink = false
+
+        val result = coordinator.register(draft, "m@correo.com", Secret("clave1234")).toCompletableFuture().get()
+
+        assertTrue(result.isSuccess)
+        assertEquals(Sesion.Estado.ACTIVA, coordinator.currentSesion().estado())
+        assertEquals("anon-1", coordinator.currentSesion().uid())
+    }
+
+    @Test
     fun registrationWithLegacyIdentityLinksAndKeepsItWhenProfileFails() {
         auth.session = AuthSession("anon-1", true, false)
         auth.linkResult = AuthResult.success("anon-1")

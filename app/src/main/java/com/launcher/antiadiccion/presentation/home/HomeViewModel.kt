@@ -108,7 +108,7 @@ class HomeViewModel(
             return
         }
 
-        // Con cuenta iniciada se usa Data aunque no haya apps, para conservar el saludo personal.
+        // Con sesión se usa Data (que también muestra «sin apps») para poder saludar por el nombre.
         if (apps.isEmpty() && alerts.isEmpty() && accountName == null) {
             _uiState.value = HomeUiState.Empty
             return

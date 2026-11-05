@@ -76,6 +76,8 @@ class RegistroScreenIntegrationTest {
             composeRule.onAllNodesWithText("Ese nombre de usuario ya está en uso. Prueba con otro.")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Crea tu cuenta").assertExists()
+        composeRule.onNodeWithText("Ese nombre de usuario ya está en uso. Prueba con otro.")
+            .performScrollTo().assertIsDisplayed()
+        assertTrue(app.perfiles.profiles.isEmpty())
     }
 }

@@ -74,6 +74,10 @@ public final class FirebaseAuthRepository implements AuthRepository {
         }
         String secret = reveal(password);
         return toFuture(user.linkWithCredential(EmailAuthProvider.getCredential(email.trim(), secret)))
+                // El token conserva sign_in_provider=anonymous hasta refrescarlo, y las reglas exigen password.
+                .thenCompose(linked -> linked.getUser() == null
+                        ? CompletableFuture.completedFuture(linked)
+                        : toFuture(linked.getUser().getIdToken(true)).thenApply(token -> linked))
                 .handle((result, error) -> toAuthResult(result, error));
     }
 
